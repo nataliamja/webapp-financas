@@ -1,0 +1,73 @@
+@AGENTS.md
+
+# Kiwi — gestão da vida pessoal, familiar e financeira
+
+Projeto pessoal de um casal. O nome provisório do app é **Kiwi**, e a logo é a fatia de kiwi (`src/components/kiwi-logo.tsx`).
+
+## Resumo da plataforma
+
+A plataforma funciona como um sistema integrado de gestão da vida pessoal, familiar e financeira. Ela analisa o perfil psicológico e comportamental de cada pessoa, considerando personalidade (Big Five), disciplina, autocontrole, hábitos, tomada de decisões, relação com dinheiro e tolerância ao risco, para identificar padrões de comportamento que aproximam ou afastam cada um dos seus objetivos. Na parte financeira, utiliza princípios de planejamento financeiro pessoal, contabilidade patrimonial e gestão de fluxo de caixa para controlar receitas, despesas, contas bancárias, cartões de crédito, faturas, parcelamentos, dívidas, investimentos, patrimônio líquido e capacidade de poupança. Também projeta cenários futuros, considerando inflação, rentabilidade, reserva de emergência, aposentadoria e independência financeira. Na evolução pessoal, divide a vida em quatro dimensões — desenvolvimento pessoal, saúde e bem-estar, relacionamentos e vida, carreira e prosperidade — permitindo estabelecer metas individuais e compartilhadas, acompanhar hábitos, medir resultados e avaliar a evolução ao longo do tempo. Tudo é conectado em um dashboard que compara o planejado com o realizado, identifica padrões, aponta oportunidades de melhoria e permite revisões semanais, mensais, semestrais e anuais, oferecendo uma visão completa de como vocês estão construindo a vida que desejam.
+
+## Stack e comandos
+
+- Next.js 16 (App Router, Cache Components ligado), React 19, TypeScript, Tailwind CSS 4, ESLint
+- Gráficos: `recharts` · Ícones: `lucide-react`
+- Node 22 (`.nvmrc`)
+
+```bash
+npm run dev        # http://localhost:3000
+npm run lint
+npm run typecheck  # gera os tipos de rota e roda tsc
+npm run build
+```
+
+Antes de dar um trabalho por concluído: `npm run lint && npm run typecheck && npm run build`.
+
+## Estrutura
+
+```
+src/app/                      uma pasta por tela (App Router)
+  page.tsx                    Dashboard — visão do casal
+  financas/                   indicadores, transacoes, cartoes, contas, patrimonio
+  planejamento/               planos e cenários; aposentadoria/ (simulador)
+  evolucao/                   metas (Life Planning)
+  perfis/a, perfis/b          perfil individual (componente compartilhado em components/perfil.tsx)
+  casal/  analise/  revisoes/  onboarding/
+src/components/               ui.tsx (Card, Stat, Progress, OrigemTag…), charts.tsx, sidebar.tsx…
+src/lib/data.ts               DADOS DE EXEMPLO + tipos (pessoas, contas, cartões, transações, metas, perfis…)
+src/lib/projecoes.ts          projeções, cenários e estimativa de pensão espanhola
+src/lib/questionarios.ts      perguntas do onboarding e pontuação do Big Five (TIPI)
+src/lib/format.ts             formatação de moeda (EUR), %, datas em pt-BR
+```
+
+## Estado atual
+
+- Primeira versão navegável com **todas as telas usando dados de exemplo** de `src/lib/data.ts`. Ainda não há banco de dados nem login.
+- As respostas do onboarding ficam salvas só no `localStorage` do navegador (`kiwi:onboarding:a|b`).
+- Os nomes do casal são provisórios ("Pessoa A" e "Pessoa B"). Para trocar, edite `pessoas` em `src/lib/data.ts`.
+- Próximo passo grande: escolher onde guardar os dados e como fazer o login de cada pessoa.
+
+## Regras de produto (manter em toda mudança)
+
+- **Interface em português (pt-BR)**, moeda **euro** (o casal mora na Espanha) e sistema previdenciário **espanhol**.
+- **Diferenciar dados reais, estimativas e sugestões.** Use `<OrigemTag origem="real" | "estimativa" | "sugestao" />`. Nunca apresentar recomendações financeiras ou avaliações psicológicas como verdades absolutas.
+- **Projeções** sempre com premissas explícitas e três cenários (conservador, intermediário, otimista), em euros de hoje (rentabilidade real), e com aviso de que não são garantias.
+- **Cartões:** a compra no cartão é a despesa. A fatura só agrupa as compras, e o pagamento da fatura é uma movimentação (`tipo: "pagamento_fatura"`), que **nunca** conta como despesa. O mesmo vale para `transferencia`.
+- Toda transação registra **quem** fez (`pessoa`) e se é **individual ou compartilhada** (`escopo`).
+- **Metas:** no máximo **2 metas principais por dimensão por pessoa**. Usar SMART + OKRs + intenção de implementação ("se/quando X, então Y"). Acompanhar o **resultado** e a **consistência** das ações separadamente.
+- **Comparativo do casal:** tom construtivo, sem competição. O foco é em diferenças, complementaridades e oportunidades.
+- **Questionários:** etapas curtas. Marcar o que é instrumento validado (hoje só o Big Five via TIPI, em tradução livre ainda não validada) e o que é questionário próprio.
+- **Análise comportamental:** observações sem julgamento, sempre indicando a base de dados usada.
+
+## Design
+
+- Tema escuro inspirado em dashboard "glass": fundo `bg` quase preto, cartões `.card` translúcidos, brilho violeta no topo (`.app-glow`), destaque **verde-kiwi** (`kiwi` #a8e63a) e violeta (`violet`) como cor secundária.
+- Os tokens de cor ficam em `src/app/globals.css` (`@theme`). Use as classes do Tailwind (`text-muted`, `bg-card`, `border-line`, `text-kiwi`…) em vez de cores soltas.
+- Reaproveite os componentes de `src/components/ui.tsx` e `charts.tsx` antes de criar novos.
+- Visual minimalista: poucos números por tela, gráficos de evolução e comparação planejado × realizado.
+
+## Armadilhas do Next 16 neste projeto
+
+- Com Cache Components, componentes cliente que usam `usePathname` precisam ficar dentro de `<Suspense>` (veja `layout.tsx`).
+- Evite ler `params` de rotas dinâmicas fora de `<Suspense>`: o Next avisa que a navegação deixa de ser instantânea. Os perfis são duas páginas estáticas justamente por isso.
+- Sem `Math.random()`/`Date.now()` na renderização (quebra o prerender e a hidratação). Os dados de exemplo são fixos.
