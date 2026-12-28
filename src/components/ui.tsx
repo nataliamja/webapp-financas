@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Dono, Origem } from "@/lib/data";
-import { corDono, nomeDono } from "@/lib/data";
+import { corDono, nomeDono, pessoas } from "@/lib/data";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -119,7 +119,7 @@ export function Badge({ children, className, color }: { children: ReactNode; cla
 }
 
 export function Avatar({ dono, size = 22 }: { dono: Dono; size?: number }) {
-  const label = dono === "casal" ? "A+B" : nomeDono(dono).slice(-1);
+  const label = dono === "casal" ? `${pessoas.a.iniciais}+${pessoas.b.iniciais}` : pessoas[dono].iniciais;
   return (
     <span
       title={nomeDono(dono)}

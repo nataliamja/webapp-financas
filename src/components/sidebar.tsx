@@ -6,21 +6,27 @@ import { useState } from "react";
 import {
   ArrowLeftRight,
   BarChart3,
+  BookOpen,
   Brain,
   CalendarCheck,
+  ChartPie,
   ChevronLeft,
   ClipboardList,
   CreditCard,
   Flag,
+  History,
   Hourglass,
   Landmark,
   LayoutGrid,
   Menu,
   PieChart,
+  Plus,
+  Settings,
   Target,
   User,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { KiwiLogo } from "./kiwi-logo";
 import { cx } from "./ui";
@@ -29,7 +35,17 @@ import { pessoas } from "@/lib/data";
 type NavItem = { href: string; label: string; icon: typeof LayoutGrid; badge?: string };
 
 export const nav: { section: string; items: NavItem[] }[] = [
-  { section: "Visão geral", items: [{ href: "/", label: "Dashboard", icon: LayoutGrid }] },
+  {
+    section: "Dia a dia",
+    items: [
+      { href: "/", label: "Caixa", icon: BookOpen },
+      { href: "/novo", label: "Novo lançamento", icon: Plus },
+      { href: "/historico", label: "Histórico", icon: History },
+      { href: "/metricas", label: "Métricas", icon: ChartPie },
+      { href: "/ajustes", label: "Ajustes do caixa", icon: Settings },
+    ],
+  },
+  { section: "Visão geral", items: [{ href: "/dashboard", label: "Dashboard", icon: LayoutGrid }] },
   {
     section: "Finanças",
     items: [
@@ -130,71 +146,106 @@ function Brand() {
 
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
-  const [open, setOpen] = useState(false);
 
   return (
-    <>
-      {/* barra superior no celular */}
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur lg:hidden">
-        <Brand />
-        <button onClick={() => setOpen(true)} className="rounded-lg border border-line p-2" aria-label="Abrir menu">
-          <Menu size={18} />
-        </button>
+    <aside
+      className={cx(
+        "sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto border-r border-line bg-panel/80 px-4 py-6 backdrop-blur lg:flex",
+        collapsed ? "w-[76px]" : "w-72",
+      )}
+    >
+      <div className="mb-6 flex items-center justify-between px-1">
+        {collapsed ? <KiwiLogo size={38} /> : <Brand />}
+        {!collapsed && (
+          <button
+            onClick={() => setCollapsed(true)}
+            className="rounded-lg border border-line p-1.5 text-muted hover:text-ink"
+            aria-label="Recolher menu"
+          >
+            <ChevronLeft size={16} />
+          </button>
+        )}
       </div>
+
+      {collapsed ? (
+        <button onClick={() => setCollapsed(false)} className="mx-auto mt-2 rounded-lg border border-line p-2 text-muted" aria-label="Expandir menu">
+          <Menu size={16} />
+        </button>
+      ) : (
+        <>
+          <div className="mb-6 border-y border-line px-1 py-5">
+            <p className="text-2xl leading-tight font-medium tracking-tight">
+              Olá, {pessoas.a.nome}
+              <br />e {pessoas.b.nome}
+            </p>
+            <p className="mt-2 text-xs text-faint">Última revisão semanal: 14 dez 2026</p>
+          </div>
+          <NavLinks />
+          <div className="mt-auto pt-8">
+            <div className="card flex items-center gap-3 p-3 text-xs text-muted">
+              <Flag size={16} className="text-kiwi" />
+              Revisão anual em 7 dias
+            </div>
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}
+
+const abas: NavItem[] = [
+  { href: "/", label: "Caixa", icon: BookOpen },
+  { href: "/historico", label: "Histórico", icon: History },
+  { href: "/metricas", label: "Métricas", icon: ChartPie },
+];
+
+/** Barra inferior do celular: o que se usa na rua fica ao alcance do polegar; o resto vai no Menu. */
+export function NavCelular() {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  // No formulário, o botão Salvar ocupa o lugar da barra.
+  if (pathname === "/novo") return null;
+
+  const aba = "flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-full text-[11px]";
+  return (
+    <>
+      <div className="h-[calc(7rem+env(safe-area-inset-bottom))] lg:hidden" />
+      <nav
+        aria-label="Principal"
+        className="vidro fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center rounded-full p-1.5 lg:hidden"
+      >
+        {abas.map((i) => (
+          <Link
+            key={i.href}
+            href={i.href}
+            aria-current={pathname === i.href ? "page" : undefined}
+            className={cx(aba, pathname === i.href ? "bg-white/15 text-ink" : "text-ink/75")}
+          >
+            <i.icon size={21} strokeWidth={1.7} />
+            {i.label}
+          </Link>
+        ))}
+        <button onClick={() => setOpen(true)} aria-expanded={open} className={cx(aba, "text-ink/75")}>
+          <Menu size={21} strokeWidth={1.7} />
+          Menu
+        </button>
+      </nav>
       {open && (
         <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={() => setOpen(false)}>
-          <aside className="h-full w-72 overflow-y-auto border-r border-line bg-panel p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-8">
+          <aside
+            className="ml-auto h-full w-72 overflow-y-auto border-l border-line bg-panel p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-8 flex items-center justify-between">
               <Brand />
+              <button onClick={() => setOpen(false)} className="grid size-11 place-items-center rounded-xl border border-line text-muted" aria-label="Fechar menu">
+                <X size={18} />
+              </button>
             </div>
             <NavLinks onNavigate={() => setOpen(false)} />
           </aside>
         </div>
       )}
-
-      {/* lateral no desktop */}
-      <aside
-        className={cx(
-          "sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto border-r border-line bg-panel/80 px-4 py-6 backdrop-blur lg:flex",
-          collapsed ? "w-[76px]" : "w-72",
-        )}
-      >
-        <div className="mb-6 flex items-center justify-between px-1">
-          {collapsed ? <KiwiLogo size={38} /> : <Brand />}
-          {!collapsed && (
-            <button
-              onClick={() => setCollapsed(true)}
-              className="rounded-lg border border-line p-1.5 text-muted hover:text-ink"
-              aria-label="Recolher menu"
-            >
-              <ChevronLeft size={16} />
-            </button>
-          )}
-        </div>
-
-        {collapsed ? (
-          <button onClick={() => setCollapsed(false)} className="mx-auto mt-2 rounded-lg border border-line p-2 text-muted" aria-label="Expandir menu">
-            <Menu size={16} />
-          </button>
-        ) : (
-          <>
-            <div className="mb-6 border-y border-line px-1 py-5">
-              <p className="text-2xl leading-tight font-medium tracking-tight">
-                Olá, {pessoas.a.nome}
-                <br />e {pessoas.b.nome}
-              </p>
-              <p className="mt-2 text-xs text-faint">Última revisão semanal: 14 dez 2026</p>
-            </div>
-            <NavLinks />
-            <div className="mt-auto pt-8">
-              <div className="card flex items-center gap-3 p-3 text-xs text-muted">
-                <Flag size={16} className="text-kiwi" />
-                Revisão anual em 7 dias
-              </div>
-            </div>
-          </>
-        )}
-      </aside>
     </>
   );
 }

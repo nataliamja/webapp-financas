@@ -9,7 +9,7 @@ export function Breadcrumb() {
   const item = findNav(usePathname());
   return (
     <div className="flex items-center gap-3 text-[15px]">
-      <Link href="/" className="text-muted hover:text-ink" aria-label="Início">
+      <Link href="/dashboard" className="text-muted hover:text-ink" aria-label="Início">
         <Home size={20} strokeWidth={1.5} />
       </Link>
       <span className="text-muted">{item?.section ?? "Kiwi"}</span>

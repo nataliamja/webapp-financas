@@ -94,7 +94,7 @@ export default function Cartoes() {
         </div>
       </Card>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
           <SectionTitle label="Abertas, fechadas e pagas" title="Faturas" />
           <Table head={["Cartão", "Referência", "Status", "Vencimento", "Total"]}>

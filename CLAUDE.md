@@ -27,13 +27,19 @@ Antes de dar um trabalho por concluído: `npm run lint && npm run typecheck && n
 
 ```
 src/app/                      uma pasta por tela (App Router)
-  page.tsx                    Dashboard — visão do casal
+  page.tsx                    Caixa — tela inicial do celular: sobra do mês, anotar, últimos lançamentos
+  novo/ historico/ ajustes/   lançar ou editar (?id=), lançamentos do mês por dia, saldo inicial e backup
+  metricas/                   semana, meses, categorias e ano do livro caixa
+  dashboard/                  Dashboard — visão do casal (revisão mensal)
   financas/                   indicadores, transacoes, cartoes, contas, patrimonio
   planejamento/               planos e cenários; aposentadoria/ (simulador)
   evolucao/                   metas (Life Planning)
   perfis/a, perfis/b          perfil individual (componente compartilhado em components/perfil.tsx)
   casal/  analise/  revisoes/  onboarding/
 src/components/               ui.tsx (Card, Stat, Progress, OrigemTag…), charts.tsx, sidebar.tsx…
+src/components/caixa/         telas do livro caixa
+src/lib/caixa.ts              livro caixa: tipos e cálculos (valores em centavos inteiros)
+src/lib/caixa-store.ts        onde o livro caixa é guardado (hoje localStorage; trocar aqui quando houver Supabase)
 src/lib/data.ts               DADOS DE EXEMPLO + tipos (pessoas, contas, cartões, transações, metas, perfis…)
 src/lib/projecoes.ts          projeções, cenários e estimativa de pensão espanhola
 src/lib/questionarios.ts      perguntas do onboarding e pontuação do Big Five (TIPI)
@@ -42,10 +48,11 @@ src/lib/format.ts             formatação de moeda (EUR), %, datas em pt-BR
 
 ## Estado atual
 
-- Primeira versão navegável com **todas as telas usando dados de exemplo** de `src/lib/data.ts`. Ainda não há banco de dados nem login.
+- O **livro caixa** (`/`, `/novo`, `/historico`, `/metricas`, `/ajustes`) usa dados reais, salvos só no `localStorage` de cada aparelho (`kiwi:caixa`), sem sincronizar. Há exportar/importar em Ajustes.
+- As **demais telas usam dados de exemplo** de `src/lib/data.ts` e mostram um aviso disso (`components/moldura.tsx`). Ainda não há banco de dados nem login.
 - As respostas do onboarding ficam salvas só no `localStorage` do navegador (`kiwi:onboarding:a|b`).
-- Os nomes do casal são provisórios ("Pessoa A" e "Pessoa B"). Para trocar, edite `pessoas` em `src/lib/data.ts`.
-- Próximo passo grande: escolher onde guardar os dados e como fazer o login de cada pessoa.
+- `a` é Alex e `b` é Natalia. Para trocar os nomes, edite `pessoas` em `src/lib/data.ts`.
+- Próximo passo grande: Supabase (banco, migrations e login de cada pessoa), a ser configurado pelo computador da Natalia. Não criar nem vincular projeto Supabase pelo computador do Alex.
 
 ## Regras de produto (manter em toda mudança)
 
@@ -53,6 +60,7 @@ src/lib/format.ts             formatação de moeda (EUR), %, datas em pt-BR
 - **Diferenciar dados reais, estimativas e sugestões.** Use `<OrigemTag origem="real" | "estimativa" | "sugestao" />`. Nunca apresentar recomendações financeiras ou avaliações psicológicas como verdades absolutas.
 - **Projeções** sempre com premissas explícitas e três cenários (conservador, intermediário, otimista), em euros de hoje (rentabilidade real), e com aviso de que não são garantias.
 - **Cartões:** a compra no cartão é a despesa. A fatura só agrupa as compras, e o pagamento da fatura é uma movimentação (`tipo: "pagamento_fatura"`), que **nunca** conta como despesa. O mesmo vale para `transferencia`.
+- **Livro caixa:** três contas (Geral = `casal`, Alex, Natalia). "Sobrou" = entrou − gastou. Guardar dinheiro (`poupanca`) e `transferencia` entre as contas nunca contam como gasto nem entrada.
 - Toda transação registra **quem** fez (`pessoa`) e se é **individual ou compartilhada** (`escopo`).
 - **Metas:** no máximo **2 metas principais por dimensão por pessoa**. Usar SMART + OKRs + intenção de implementação ("se/quando X, então Y"). Acompanhar o **resultado** e a **consistência** das ações separadamente.
 - **Comparativo do casal:** tom construtivo, sem competição. O foco é em diferenças, complementaridades e oportunidades.
@@ -64,10 +72,12 @@ src/lib/format.ts             formatação de moeda (EUR), %, datas em pt-BR
 - Tema escuro inspirado em dashboard "glass": fundo `bg` quase preto, cartões `.card` translúcidos, brilho violeta no topo (`.app-glow`), destaque **verde-kiwi** (`kiwi` #a8e63a) e violeta (`violet`) como cor secundária.
 - Os tokens de cor ficam em `src/app/globals.css` (`@theme`). Use as classes do Tailwind (`text-muted`, `bg-card`, `border-line`, `text-kiwi`…) em vez de cores soltas.
 - Reaproveite os componentes de `src/components/ui.tsx` e `charts.tsx` antes de criar novos.
+- **Telas do caixa** (celular): estilo iOS. Degradê no topo que muda conforme a conta (`DegradeConta`), número central com centavos menores (`ValorGrande`), cartões `.cartao`, controles em pílula e barra flutuante `.vidro`. A tela inicial tem só o do dia a dia; números de análise vão em `/metricas`. Peças em `src/components/caixa/comuns.tsx`.
 - Visual minimalista: poucos números por tela, gráficos de evolução e comparação planejado × realizado.
 
 ## Armadilhas do Next 16 neste projeto
 
 - Com Cache Components, componentes cliente que usam `usePathname` precisam ficar dentro de `<Suspense>` (veja `layout.tsx`).
 - Evite ler `params` de rotas dinâmicas fora de `<Suspense>`: o Next avisa que a navegação deixa de ser instantânea. Os perfis são duas páginas estáticas justamente por isso.
+- Ao navegar, o Next mantém a tela anterior montada (Activity) e o estado do formulário sobrevive. Para começar limpo, use `useRouter().bfcacheId` como `key` (veja `lancamento-form.tsx`).
 - Sem `Math.random()`/`Date.now()` na renderização (quebra o prerender e a hidratação). Os dados de exemplo são fixos.

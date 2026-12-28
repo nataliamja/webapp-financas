@@ -55,7 +55,7 @@ export default function Revisoes() {
         })}
       </div>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card>
           <SectionTitle icon={<FileText size={12} />} label="Relatório automático" title="2026 × 2025" />
           <Table head={["Indicador", "2025", "2026", "Variação"]}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { pessoas } from "@/lib/data";
 import { Lines } from "./charts";
 import { Card, OrigemTag, SectionTitle } from "./ui";
 import { anosAte, cenarios, idadeLegal, pensaoEspanha, projetar } from "@/lib/projecoes";
@@ -67,7 +68,7 @@ export function SimuladorAposentadoria({ patrimonioInvestido }: { patrimonioInve
     <div className="grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
       <Card className="space-y-5">
         <SectionTitle label="Premissas — ajuste à vontade" title="Simulação" />
-        <Campo label="Idade atual (Pessoa A)" value={idade} onChange={setIdade} min={20} max={65} step={1} fmt={anos} />
+        <Campo label={`Idade atual (${pessoas.a.nome})`} value={idade} onChange={setIdade} min={20} max={65} step={1} fmt={anos} />
         <Campo label="Idade desejada para independência" value={idadeAlvo} onChange={setIdadeAlvo} min={idade + 1} max={70} step={1} fmt={anos} />
         <Campo label="Patrimônio investido hoje" value={inicial} onChange={setInicial} min={0} max={500000} step={1000} fmt={money0} />
         <Campo label="Aporte mensal do casal" value={aporte} onChange={setAporte} min={0} max={6000} step={50} fmt={money0} />
@@ -148,8 +149,8 @@ export function SimuladorAposentadoria({ patrimonioInvestido }: { patrimonioInve
             <SectionTitle label="Seguridad Social — estimativa simplificada" title="Pensões públicas" right={<OrigemTag origem="estimativa" />} />
             <dl className="space-y-3 text-sm">
               {[
-                { n: "Pessoa A", p: pensaoA, c: cotizA },
-                { n: "Pessoa B", p: pensaoB, c: cotizB },
+                { n: pessoas.a.nome, p: pensaoA, c: cotizA },
+                { n: pessoas.b.nome, p: pensaoB, c: cotizB },
               ].map(({ n, p, c }) => (
                 <div key={n} className="flex justify-between">
                   <dt className="text-muted">
