@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
-import { Avatar, cx } from "@/components/ui";
+import { cx } from "@/components/ui";
 import { diaLocal, type FiltroConta, type Lancamento } from "@/lib/caixa";
 import { apagarLancamento } from "@/lib/caixa-store";
 import { date } from "@/lib/format";
 import { BolinhaCategoria, euros, nomeConta } from "./comuns";
+import { FotoPessoa } from "./perfil-foto";
 
 export function nomeDia(data: string) {
   if (data === diaLocal()) return "Hoje";
@@ -36,7 +37,7 @@ export function Linha({ l, conta, comData }: { l: Lancamento; conta: FiltroConta
         <span className="relative">
           <BolinhaCategoria categoria={l.categoria} />
           <span className="absolute -right-1 -bottom-1 flex rounded-full ring-2 ring-[#1a1c20]">
-            <Avatar dono={l.pessoa} size={17} />
+            <FotoPessoa pessoa={l.pessoa} size={17} />
           </span>
         </span>
         <span className="min-w-0 flex-1">

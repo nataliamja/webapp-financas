@@ -107,7 +107,7 @@ input[type="range"] {
   accent-color: var(--color-kiwi);
 }
 
-/* linha que desliza para o lado e revela o botão de apagar */
+/* o que desliza para o lado com paradas: as contas no topo e as linhas com o botão de apagar */
 .deslizar {
   display: flex;
   overflow-x: auto;
@@ -117,4 +117,17 @@ input[type="range"] {
 }
 .deslizar::-webkit-scrollbar {
   display: none;
+}
+
+/* aviso que desce do topo, como uma notificação */
+@media (prefers-reduced-motion: no-preference) {
+  .aviso-entra {
+    animation: aviso-entra 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+}
+@keyframes aviso-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-120%);
+  }
 }

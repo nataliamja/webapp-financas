@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
+import { AvisoSalvo } from "@/components/caixa/aviso";
 import { NavCelular, Sidebar } from "@/components/sidebar";
 import { Breadcrumb, SearchBox } from "@/components/topbar";
 import { Ticker } from "@/components/ticker";
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </TopoAnalise>
             </Suspense>
             <main className="px-4 pt-5 lg:px-10 lg:py-10">{children}</main>
+            <AvisoSalvo />
             <Suspense fallback={null}>
               <NavCelular />
             </Suspense>

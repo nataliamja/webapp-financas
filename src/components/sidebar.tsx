@@ -39,7 +39,7 @@ export const nav: { section: string; items: NavItem[] }[] = [
     section: "Dia a dia",
     items: [
       { href: "/", label: "Caixa", icon: BookOpen },
-      { href: "/novo", label: "Novo lançamento", icon: Plus },
+      { href: "/novo", label: "Novo gasto", icon: Plus },
       { href: "/historico", label: "Histórico", icon: History },
       { href: "/metricas", label: "Métricas", icon: ChartPie },
       { href: "/ajustes", label: "Ajustes do caixa", icon: Settings },

@@ -125,17 +125,20 @@ function novoId() {
 
 export type NovoLancamento = Omit<Lancamento, "id" | "criadoEm" | "atualizadoEm">;
 
-export function salvarLancamento(l: NovoLancamento, id?: string) {
+/** Cria ou, com `id`, edita. Devolve o id salvo, ou null se o navegador não deixou gravar. */
+export function salvarLancamento(l: NovoLancamento, id?: string): string | null {
   const agora = new Date().toISOString();
-  return gravar((d) => {
-    const antigo = d.lancamentos.find((x) => x.id === id);
-    const novo: Lancamento = { ...l, id: antigo?.id ?? novoId(), criadoEm: antigo?.criadoEm ?? agora, atualizadoEm: agora };
+  const idFinal = id ?? novoId();
+  const ok = gravar((d) => {
+    const antigo = d.lancamentos.find((x) => x.id === idFinal);
+    const novo: Lancamento = { ...l, id: idFinal, criadoEm: antigo?.criadoEm ?? agora, atualizadoEm: agora };
     return {
       ...d,
       ultimaConta: l.conta,
-      lancamentos: antigo ? d.lancamentos.map((x) => (x.id === id ? novo : x)) : [...d.lancamentos, novo],
+      lancamentos: antigo ? d.lancamentos.map((x) => (x.id === idFinal ? novo : x)) : [...d.lancamentos, novo],
     };
   });
+  return ok ? idFinal : null;
 }
 
 export const apagarLancamento = (id: string) => gravar((d) => ({ ...d, lancamentos: d.lancamentos.filter((l) => l.id !== id) }));
@@ -189,4 +192,29 @@ export const useFiltro = () =>
     },
     () => filtro,
     () => filtroInicial,
+  );
+
+/* ───────────────────────── Aviso de salvo, só em memória ───────────────────────── */
+
+type Aviso = { id: string; texto: string };
+
+let aviso: Aviso | null = null;
+let relogio: ReturnType<typeof setTimeout> | undefined;
+const ouvintesAviso = new Set<() => void>();
+
+export function avisarSalvo(novo: Aviso | null) {
+  clearTimeout(relogio);
+  aviso = novo;
+  if (novo) relogio = setTimeout(() => avisarSalvo(null), 6000);
+  ouvintesAviso.forEach((f) => f());
+}
+
+export const useAviso = () =>
+  useSyncExternalStore(
+    (f) => {
+      ouvintesAviso.add(f);
+      return () => ouvintesAviso.delete(f);
+    },
+    () => aviso,
+    () => null,
   );

@@ -33,25 +33,17 @@ export type FiltroConta = Dono | "tudo";
 
 export const contasCaixa: Dono[] = ["casal", "a", "b"];
 
-export const categoriasPorTipo: Record<TipoLancamento, readonly string[]> = {
-  // As do dia a dia primeiro, depois as contas da casa. Ícone e cor de cada uma em components/caixa/comuns.tsx.
+export type SecaoCategorias = { titulo: string; categorias: readonly string[] };
+
+/** Opções de cada tipo, por seção. Ícone e cor de cada uma em components/caixa/comuns.tsx. */
+export const secoesPorTipo: Record<TipoLancamento, readonly SecaoCategorias[]> = {
   gasto: [
-    "Comida",
-    "Restaurante",
-    "Gasolina",
-    "Compras extras",
-    "Aluguel",
-    "Água",
-    "Luz",
-    "Calefação",
-    "Internet",
-    "Saúde",
-    "Lazer",
-    "Outros",
+    { titulo: "Casa", categorias: ["Comida", "Aluguel", "Água", "Luz", "Calefação", "Internet"] },
+    { titulo: "Extras", categorias: ["Restaurante", "Gasolina", "Compras extras", "Lazer", "Saúde", "Outros"] },
   ],
-  entrada: ["Salário", "Renda extra", "Reembolso", "Outros"],
-  poupanca: ["Reserva de emergência", "Investimentos", "Viagens", "Outros"],
-  transferencia: ["Transferência"],
+  entrada: [{ titulo: "Categoria", categorias: ["Salário", "Renda extra", "Reembolso", "Outros"] }],
+  poupanca: [{ titulo: "Categoria", categorias: ["Reserva de emergência", "Investimentos", "Viagens", "Outros"] }],
+  transferencia: [],
 };
 
 /* ───────────────────────── Datas ───────────────────────── */

@@ -1,0 +1,224 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { ArrowDown, ChevronLeft, Delete, Plus, X } from "lucide-react";
+import { cx } from "@/components/ui";
+import { contasCaixa, daConta, diaLocal, lerCentavos, mesDe, secoesPorTipo, type TipoLancamento } from "@/lib/caixa";
+import { avisarSalvo, filtrar, salvarLancamento, useFiltro, type DadosCaixa } from "@/lib/caixa-store";
+import type { Dono, PessoaId } from "@/lib/data";
+import { BotoesCategoria, Degrade, EscolherDia, Rotulo, Segmentos, ValorGrande, euros, nomeConta, tonsTipo } from "./comuns";
+import { nomeDia } from "./linha";
+import { FotoConta } from "./perfil-foto";
+import { SEM_SALVAR, useVoltar } from "./voltar";
+
+const titulos: Record<TipoLancamento, string> = {
+  gasto: "Novo gasto",
+  entrada: "Nova entrada",
+  poupanca: "Guardar dinheiro",
+  transferencia: "Transferir",
+};
+
+const perguntas: Record<TipoLancamento, string> = {
+  gasto: "Com o que foi?",
+  entrada: "De onde veio?",
+  poupanca: "Para quê?",
+  transferencia: "",
+};
+
+const TECLAS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "apagar"];
+
+/** Aplica uma tecla ao valor: uma vírgula, até 2 casas decimais e 7 dígitos inteiros. */
+function digitar(valor: string, tecla: string) {
+  if (tecla === "apagar") return valor.slice(0, -1);
+  const [inteiro, decimal] = valor.split(",");
+  if (tecla === ",") return decimal === undefined ? `${inteiro || "0"},` : valor;
+  if (decimal !== undefined) return decimal.length < 2 ? valor + tecla : valor;
+  if (inteiro === "0") return tecla;
+  return inteiro.length < 7 ? valor + tecla : valor;
+}
+
+const comPontos = (valor: string) => valor.replace(/^\d+/, (n) => n.replace(/\B(?=(\d{3})+$)/g, "."));
+
+const opcoesConta = contasCaixa.map((v) => ({ v, l: nomeConta(v) }));
+
+/** Passo 1: quanto, conta e dia. Passo 2: tocar na categoria já salva. Transferência só tem o passo 1. */
+export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem: PessoaId; tipo: TipoLancamento }) {
+  const voltar = useVoltar();
+  const router = useRouter();
+  const filtro = useFiltro();
+  const [passo, setPasso] = useState<1 | 2>(1);
+  const [valor, setValor] = useState("");
+  const [conta, setConta] = useState<Dono>(filtro.conta === "tudo" ? (dados.ultimaConta ?? quem) : filtro.conta);
+  const [destino, setDestino] = useState<Dono | null>(null);
+  const [data, setData] = useState(() => diaLocal());
+  const [nota, setNota] = useState<string | null>(null);
+  const [erro, setErro] = useState("");
+  const salvo = useRef(false);
+
+  const transf = tipo === "transferencia";
+  const centavos = lerCentavos(valor) ?? 0;
+  const destinos = opcoesConta.filter((o) => o.v !== conta);
+  const destinoFinal = destino && destino !== conta ? destino : destinos[0].v;
+
+  const salvar = (categoria: string) => {
+    if (salvo.current) return; // toque duplo
+    const l = {
+      tipo,
+      centavos,
+      categoria,
+      descricao: nota?.trim() ?? "",
+      conta,
+      contaDestino: transf ? destinoFinal : undefined,
+      // Na conta individual quem lança é o dono; na geral e em transferências, quem usa o aparelho.
+      pessoa: !transf && conta !== "casal" ? conta : quem,
+      data,
+    };
+    const id = salvarLancamento(l);
+    if (!id) return setErro(SEM_SALVAR);
+    salvo.current = true;
+    const mes = mesDe(data);
+    filtrar({
+      mes: mes === mesDe(diaLocal()) ? null : mes,
+      conta: daConta({ ...l, id, criadoEm: "", atualizadoEm: "" }, filtro.conta) ? filtro.conta : "tudo",
+    });
+    const onde = transf ? `${nomeConta(conta)} → ${nomeConta(destinoFinal)}` : `${categoria} em ${nomeConta(conta)}`;
+    avisarSalvo({ id, texto: `${euros(centavos)} · ${onde}` });
+    voltar(passo);
+  };
+
+  const continuar = () => {
+    if (!centavos) return;
+    if (transf) return salvar("Transferência");
+    // Uma entrada no histórico, para o gesto de voltar do celular ir do passo 2 ao 1.
+    window.history.pushState({ kiwiPasso: 2 }, "");
+    setPasso(2);
+    window.scrollTo(0, 0);
+  };
+
+  const aoTeclar = useEffectEvent((e: KeyboardEvent) => {
+    const alvo = e.target as HTMLElement;
+    if (passo !== 1 || e.metaKey || e.ctrlKey || e.altKey || alvo.tagName === "INPUT") return;
+    if (/^\d$/.test(e.key)) setValor((v) => digitar(v, e.key));
+    else if (e.key === "," || e.key === ".") setValor((v) => digitar(v, ","));
+    else if (e.key === "Backspace") setValor((v) => digitar(v, "apagar"));
+    else if (e.key === "Enter" && (alvo.tagName !== "BUTTON" || alvo.closest("[data-teclado]"))) {
+      e.preventDefault(); // com o foco numa tecla, Enter continua em vez de repetir o número
+      continuar();
+    }
+  });
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => aoTeclar(e);
+    const historico = (e: PopStateEvent) => setPasso((e.state as { kiwiPasso?: number } | null)?.kiwiPasso === 2 ? 2 : 1);
+    window.addEventListener("keydown", tecla);
+    window.addEventListener("popstate", historico);
+    return () => {
+      window.removeEventListener("keydown", tecla);
+      window.removeEventListener("popstate", historico);
+    };
+  }, []);
+
+  const redondo = "grid size-11 place-items-center rounded-full bg-white/[0.09] hover:bg-white/[0.16]";
+  const alerta = erro && (
+    <p role="alert" className="mb-2 text-center text-sm text-down">
+      {erro}
+    </p>
+  );
+
+  if (passo === 2)
+    return (
+      <div className="mx-auto max-w-lg pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <Degrade tons={tonsTipo[tipo]} />
+        <button onClick={() => router.back()} className={redondo} aria-label="Voltar para o valor">
+          <ChevronLeft size={20} />
+        </button>
+        <div className="pt-1 pb-6 text-center">
+          <ValorGrande centavos={centavos} className="text-5xl leading-none" />
+          <p className="mt-3 flex items-center justify-center gap-2 text-[15px]">
+            <FotoConta conta={conta} size={22} />
+            {nomeConta(conta)} · {nomeDia(data)}
+          </p>
+          {nota === null ? (
+            <button onClick={() => setNota("")} className="mx-auto mt-2 flex min-h-11 items-center gap-1.5 px-3 text-sm text-ink/75 hover:text-ink">
+              <Plus size={15} /> Adicionar nota
+            </button>
+          ) : (
+            <input
+              autoFocus
+              aria-label="Nota"
+              value={nota}
+              maxLength={80}
+              autoComplete="off"
+              enterKeyHint="done"
+              placeholder="Escreva e depois toque na categoria"
+              onChange={(e) => setNota(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              className="mt-3 min-h-12 w-full rounded-full bg-white/[0.09] px-4 text-center text-base outline-none placeholder:text-muted focus:outline-2 focus:outline-kiwi"
+            />
+          )}
+        </div>
+        <h1 className="mb-4 text-xl font-semibold">{perguntas[tipo]}</h1>
+        {alerta}
+        <div className="space-y-5">
+          <BotoesCategoria secoes={secoesPorTipo[tipo]} onEscolher={salvar} />
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="mx-auto flex min-h-[calc(100dvh-1.25rem-env(safe-area-inset-top))] max-w-lg flex-col pb-[calc(1rem+env(safe-area-inset-bottom))] lg:min-h-[44rem]">
+      <Degrade tons={tonsTipo[tipo]} />
+      <div className="flex items-center justify-between">
+        <h1 className="text-[17px] font-semibold">{titulos[tipo]}</h1>
+        <button onClick={() => voltar(1)} className={redondo} aria-label="Fechar">
+          <X size={20} />
+        </button>
+      </div>
+
+      <div className="grid flex-1 place-items-center py-4">
+        <p role="status" aria-label="Valor" className="text-6xl font-semibold tracking-tight whitespace-nowrap tabular-nums">
+          <span className={cx(!valor && "text-ink/40")}>{comPontos(valor) || "0"}</span>
+          <span aria-hidden className="mx-0.5 inline-block h-[0.8em] w-0.5 animate-pulse bg-kiwi align-[-0.05em]" />
+          <span className="text-3xl text-ink/70"> €</span>
+        </p>
+      </div>
+
+      <div className="space-y-2.5">
+        {transf && <Rotulo>Sai de</Rotulo>}
+        <Segmentos rotulo={transf ? "Sai de" : "Conta"} valor={conta} opcoes={opcoesConta} onChange={setConta} />
+        {transf && (
+          <>
+            <p className="flex items-center gap-1.5 text-sm text-muted">
+              <ArrowDown size={15} aria-hidden /> Vai para
+            </p>
+            <Segmentos rotulo="Vai para" valor={destinoFinal} opcoes={destinos} onChange={setDestino} />
+          </>
+        )}
+        <EscolherDia data={data} onChange={setData} />
+      </div>
+
+      <div role="group" aria-label="Teclado" data-teclado className="mt-3 grid grid-cols-3">
+        {TECLAS.map((t) => (
+          <button
+            key={t}
+            onClick={() => setValor((v) => digitar(v, t))}
+            aria-label={t === "apagar" ? "Apagar dígito" : t === "," ? "Vírgula" : t}
+            className="grid h-[clamp(2.75rem,7.5dvh,4rem)] touch-manipulation place-items-center rounded-2xl text-[1.75rem] font-medium select-none active:bg-white/15"
+          >
+            {t === "apagar" ? <Delete size={26} strokeWidth={1.7} aria-hidden /> : t}
+          </button>
+        ))}
+      </div>
+
+      {alerta}
+      <button
+        onClick={continuar}
+        disabled={!centavos}
+        className="mt-2 min-h-13 w-full rounded-full bg-kiwi text-[17px] font-semibold text-black transition-opacity disabled:opacity-35"
+      >
+        {transf ? "Transferir" : "Continuar"}
+      </button>
+    </div>
+  );
+}

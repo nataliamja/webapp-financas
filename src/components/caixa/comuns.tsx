@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { Avatar, cx } from "@/components/ui";
-import type { FiltroConta, TipoLancamento } from "@/lib/caixa";
+import { diaLocal, type FiltroConta, type SecaoCategorias, type TipoLancamento } from "@/lib/caixa";
 import { definirQuem, useCaixa, type DadosCaixa } from "@/lib/caixa-store";
 import { pessoas, type Dono } from "@/lib/data";
 import { money } from "@/lib/format";
@@ -127,6 +127,14 @@ export const Degrade = ({ tons }: { tons: Tons }) => (
   <div aria-hidden className="degrade" style={{ "--tom-1": tons[0], "--tom-2": tons[1] } as CSSProperties} />
 );
 
+/** Os quatro fundos empilhados, trocando com transição suave. */
+export const DegradesConta = ({ conta }: { conta: FiltroConta }) =>
+  opcoesFiltro.map((c) => (
+    <div key={c} aria-hidden className={cx("transition-opacity duration-300", c !== conta && "opacity-0")}>
+      <DegradeConta conta={c} />
+    </div>
+  ));
+
 export const DegradeConta = ({ conta }: { conta: FiltroConta }) =>
   conta === "a" ? <div aria-hidden className="degrade-aco" /> : <Degrade tons={tonsConta[conta]} />;
 
@@ -222,7 +230,7 @@ export function Segmentos<T extends string>({
   );
 }
 
-const opcoesFiltro: FiltroConta[] = ["tudo", "casal", "a", "b"];
+export const opcoesFiltro: FiltroConta[] = ["tudo", "casal", "a", "b"];
 
 export function FiltroContas({ valor, onChange }: { valor: FiltroConta; onChange: (c: FiltroConta) => void }) {
   return <Segmentos rotulo="Conta" valor={valor} onChange={onChange} opcoes={opcoesFiltro.map((v) => ({ v, l: nomeConta(v) }))} />;
@@ -230,6 +238,71 @@ export function FiltroContas({ valor, onChange }: { valor: FiltroConta; onChange
 
 export function Rotulo({ children }: { children: ReactNode }) {
   return <p className="mb-2 text-sm text-muted">{children}</p>;
+}
+
+export function BotoesCategoria({
+  secoes,
+  escolhida,
+  onEscolher,
+}: {
+  secoes: readonly SecaoCategorias[];
+  escolhida?: string;
+  onEscolher: (categoria: string) => void;
+}) {
+  return secoes.map((s) => (
+    <div key={s.titulo}>
+      {secoes.length > 1 && <Rotulo>{s.titulo}</Rotulo>}
+      <div role="group" aria-label={s.titulo} className={cx("grid gap-2", s.categorias.length > 4 ? "grid-cols-3" : "grid-cols-2")}>
+        {s.categorias.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={escolhida === undefined ? undefined : escolhida === c}
+            onClick={() => onEscolher(c)}
+            className={cx(
+              "flex min-h-24 touch-manipulation flex-col items-center justify-center gap-1.5 rounded-3xl border px-1 text-center text-xs leading-tight transition-colors active:border-kiwi active:bg-kiwi/15",
+              escolhida === c ? "border-kiwi bg-kiwi/15 text-ink" : "border-transparent bg-white/[0.07] text-ink/85",
+            )}
+          >
+            <BolinhaCategoria categoria={c} size={44} />
+            {c}
+          </button>
+        ))}
+      </div>
+    </div>
+  ));
+}
+
+export function EscolherDia({ data, onChange }: { data: string; onChange: (d: string) => void }) {
+  return (
+    <div role="group" aria-label="Quando" className="flex gap-2">
+      {[
+        { v: diaLocal(), l: "Hoje" },
+        { v: diaLocal(-1), l: "Ontem" },
+      ].map((o) => (
+        <button
+          key={o.v}
+          type="button"
+          aria-pressed={data === o.v}
+          onClick={() => onChange(o.v)}
+          className={cx(
+            "min-h-11 rounded-full border px-4 text-sm",
+            data === o.v ? "border-kiwi bg-kiwi/15" : "border-transparent bg-white/[0.07] text-ink/75",
+          )}
+        >
+          {o.l}
+        </button>
+      ))}
+      <input
+        type="date"
+        required
+        aria-label="Outra data"
+        value={data}
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+        className="min-h-11 min-w-0 flex-1 rounded-full border border-transparent bg-white/[0.07] px-4 text-base outline-none focus:border-kiwi"
+      />
+    </div>
+  );
 }
 
 function EscolherQuem() {

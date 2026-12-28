@@ -4,8 +4,10 @@ import { useState, type ChangeEvent } from "react";
 import { Download, Upload } from "lucide-react";
 import { contasCaixa, diaLocal, lerCentavos, textoCentavos } from "@/lib/caixa";
 import { definirQuem, definirSaldoInicial, exportar, importar } from "@/lib/caixa-store";
-import { pessoas, type Dono } from "@/lib/data";
+import { pessoas, type Dono, type PessoaId } from "@/lib/data";
+import { removerFoto, salvarFoto, useFotos } from "@/lib/fotos-store";
 import { ComCaixa, DegradeConta, Segmentos, nomeConta } from "./comuns";
+import { FotoPessoa } from "./perfil-foto";
 
 function SaldoInicial({ conta, centavos }: { conta: Dono; centavos: number }) {
   const [texto, setTexto] = useState(centavos ? textoCentavos(centavos) : "");
@@ -87,6 +89,47 @@ function Backup() {
   );
 }
 
+function Fotos() {
+  const fotos = useFotos();
+  const [erro, setErro] = useState("");
+
+  const escolher = async (p: PessoaId, e: ChangeEvent<HTMLInputElement>) => {
+    const campo = e.target;
+    const arquivo = campo.files?.[0];
+    if (!arquivo) return;
+    const ok = await salvarFoto(p, arquivo);
+    campo.value = "";
+    setErro(ok ? "" : "Não foi possível usar esta imagem. Tente outra foto.");
+  };
+
+  return (
+    <div className="cartao p-5">
+      <h2 className="font-semibold">Fotos de perfil</h2>
+      <p className="mt-1 text-sm text-muted">Aparecem no topo da conta de cada um. Ficam só neste aparelho.</p>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {(["a", "b"] as const).map((p) => (
+          <div key={p} className="flex flex-col items-center gap-1">
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-3xl p-2 text-sm focus-within:outline-2 focus-within:outline-kiwi">
+              <FotoPessoa pessoa={p} size={72} />
+              {pessoas[p].nome}
+              <span className="text-xs text-muted">{fotos[p] ? "Trocar foto" : "Escolher foto"}</span>
+              <input type="file" accept="image/*" aria-label={`Foto de ${pessoas[p].nome}`} onChange={(e) => escolher(p, e)} className="sr-only" />
+            </label>
+            {fotos[p] && (
+              <button onClick={() => removerFoto(p)} aria-label={`Remover foto de ${pessoas[p].nome}`} className="min-h-11 px-3 text-xs text-down">
+                Remover
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      <p role="status" className="mt-2 text-center text-sm text-down empty:hidden">
+        {erro}
+      </p>
+    </div>
+  );
+}
+
 export function Ajustes() {
   return (
     <ComCaixa>
@@ -103,6 +146,7 @@ export function Ajustes() {
               onChange={definirQuem}
             />
           </div>
+          <Fotos />
           <div className="cartao p-5">
             <h2 className="font-semibold">Saldo inicial</h2>
             <p className="mt-1 mb-2 text-sm text-muted">Quanto havia em cada conta antes do primeiro lançamento. Não conta como entrada do mês.</p>
