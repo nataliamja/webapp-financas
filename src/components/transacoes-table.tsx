@@ -22,7 +22,7 @@ const meioNome = (id: string) => {
 
 function Filtro<T extends string>({ value, options, onChange }: { value: T; options: { v: T; l: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="inline-flex rounded-xl border border-line bg-white/[0.02] p-1 text-sm">
+    <div className="inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-white/[0.02] p-1 text-sm whitespace-nowrap">
       {options.map((o) => (
         <button
           key={o.v}

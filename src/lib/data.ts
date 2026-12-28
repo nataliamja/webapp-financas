@@ -11,8 +11,8 @@ export type Dono = PessoaId | "casal";
 export type Pessoa = { id: PessoaId; nome: string; iniciais: string; cor: string; idade: number };
 
 export const pessoas: Record<PessoaId, Pessoa> = {
-  a: { id: "a", nome: "Pessoa A", iniciais: "A", cor: "#a8e63a", idade: 34 },
-  b: { id: "b", nome: "Pessoa B", iniciais: "B", cor: "#8b7cf6", idade: 36 },
+  a: { id: "a", nome: "Alex", iniciais: "A", cor: "#a8e63a", idade: 34 },
+  b: { id: "b", nome: "Natalia", iniciais: "N", cor: "#8b7cf6", idade: 36 },
 };
 
 export const nomeDono = (d: Dono) => (d === "casal" ? "Casal" : pessoas[d].nome);
@@ -185,8 +185,8 @@ export const orcamento = [
 
 /** Receitas do ano por fonte. */
 export const fontesReceita = [
-  { fonte: "Salário — Pessoa A", valor: 41600 },
-  { fonte: "Salário — Pessoa B", valor: 37700 },
+  { fonte: "Salário — Alex", valor: 41600 },
+  { fonte: "Salário — Natalia", valor: 37700 },
   { fonte: "Rendas extras", valor: 2400 },
   { fonte: "Rendimentos de investimentos", valor: 1500 },
 ];
@@ -263,7 +263,7 @@ export const saudeFinanceira = {
 export type Alerta = { nivel: "atencao" | "info" | "ok"; titulo: string; texto: string };
 
 export const alertas: Alerta[] = [
-  { nivel: "atencao", titulo: "Fatura CaixaBank vence em 12 dias", texto: "€ 512,90 · fechada em 20/12. Pagar pela conta da Pessoa B." },
+  { nivel: "atencao", titulo: "Fatura CaixaBank vence em 12 dias", texto: "€ 512,90 · fechada em 20/12. Pagar pela conta de Natalia." },
   { nivel: "atencao", titulo: "Restaurantes 37% acima do planejado", texto: "€ 412 de € 300. É o 3º mês seguido acima do orçamento." },
   { nivel: "info", titulo: "Reserva cobre 3 meses", texto: "A meta combinada é 6 meses. Faltam ~€ 13.100." },
   { nivel: "ok", titulo: "Taxa de poupança de 46% em dezembro", texto: "Puxada pela paga extra. Média do ano: 33,5%." },

@@ -45,7 +45,7 @@ export default function Transacoes() {
         <TransacoesTable data={transacoes} />
       </Card>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Card>
           <SectionTitle label="Próximos 3 meses" title="Previsão de receitas e despesas" right={<OrigemTag origem="estimativa" />} />
           <Bars
