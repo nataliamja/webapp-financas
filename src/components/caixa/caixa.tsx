@@ -1,23 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef } from "react";
-import { ArrowLeftRight, Minus, PiggyBank, Plus } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Ellipsis, Minus, PiggyBank, Plus } from "lucide-react";
 import { cx } from "@/components/ui";
-import { daConta, diaLocal, mesDe, nomeMes, resumir, type FiltroConta, type Lancamento, type TipoLancamento } from "@/lib/caixa";
+import { daConta, diaLocal, mesDe, nomeMes, resumir, type FiltroConta, type Lancamento } from "@/lib/caixa";
 import { filtrar, useFiltro, type DadosCaixa } from "@/lib/caixa-store";
 import { ComCaixa, DegradesConta, Transferido, ValorGrande, euros, nomeConta, opcoesFiltro } from "./comuns";
 import { DicaApagar, Linha } from "./linha";
 import { FotoConta } from "./perfil-foto";
 
-const acoes: { tipo: TipoLancamento; l: string; icone: typeof Plus }[] = [
-  { tipo: "poupanca", l: "Guardar", icone: PiggyBank },
-  { tipo: "transferencia", l: "Transferir", icone: ArrowLeftRight },
-  { tipo: "entrada", l: "Entrada", icone: Plus },
-  { tipo: "gasto", l: "Gasto", icone: Minus },
+const acoes = [
+  // Provisório: abre os Ajustes até decidirmos o que entra em "Mais" (talvez as configurações da conta).
+  { href: "/ajustes", l: "Mais", icone: Ellipsis },
+  { href: "/novo?tipo=poupanca", l: "Guardar", icone: PiggyBank },
+  { href: "/novo?tipo=entrada", l: "Entrada", icone: Plus },
+  { href: "/novo?tipo=gasto", l: "Gasto", icone: Minus },
 ];
 
-const RECENTES = 6;
+const RECENTES = 3;
+/** Quanto tempo as bolinhas ficam na tela depois que o topo para de deslizar. */
+const BOLINHAS_MS = 1200;
 
 function Resumo({ lancamentos, conta, mes, atual }: { lancamentos: Lancamento[]; conta: FiltroConta; mes: string; atual: boolean }) {
   const r = resumir(lancamentos, conta);
@@ -37,10 +40,12 @@ function Resumo({ lancamentos, conta, mes, atual }: { lancamentos: Lancamento[];
   );
 }
 
-/** Topo que desliza para o lado: cada parada é uma conta, e as bolinhas mostram em qual se está. */
+/** Topo que desliza para o lado: cada parada é uma conta, e as bolinhas aparecem por um instante na troca. */
 function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta: FiltroConta; mes: string }) {
   const trilho = useRef<HTMLDivElement>(null);
   const indice = opcoesFiltro.indexOf(conta);
+  const [bolinhas, setBolinhas] = useState(false);
+  const sumir = useRef<number | undefined>(undefined);
 
   // A conta pode ter mudado em outra tela: alinha sem animar. Se mudou pelo gesto, já está no lugar.
   useLayoutEffect(() => {
@@ -51,6 +56,9 @@ function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta:
   const aoDeslizar = () => {
     const t = trilho.current;
     if (!t?.clientWidth) return; // tela escondida pelo Next
+    setBolinhas(true);
+    window.clearTimeout(sumir.current);
+    sumir.current = window.setTimeout(() => setBolinhas(false), BOLINHAS_MS);
     const nova = opcoesFiltro[Math.round(t.scrollLeft / t.clientWidth)];
     if (nova && nova !== conta) filtrar({ conta: nova });
   };
@@ -69,10 +77,24 @@ function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta:
           <Resumo key={c} lancamentos={lancamentos} conta={c} mes={mes} atual={c === conta} />
         ))}
       </div>
-      <div role="group" aria-label="Conta" className="mb-5 flex justify-center">
+      {/* Escondidas, ainda aparecem com o mouse por cima ou pelo teclado, onde não dá para deslizar. */}
+      <div
+        role="group"
+        aria-label="Conta"
+        className={cx(
+          "group mx-auto mb-5 flex w-fit transition-opacity duration-300 hover:opacity-100 has-focus-visible:opacity-100",
+          !bolinhas && "opacity-0",
+        )}
+      >
         {opcoesFiltro.map((c, i) => (
-          <button key={c} onClick={() => irPara(i)} aria-label={nomeConta(c)} aria-pressed={c === conta} className="grid h-11 w-6 place-items-center">
-            <span className={cx("size-2 rounded-full transition-colors", c === conta ? "bg-white" : "bg-white/30")} />
+          <button
+            key={c}
+            onClick={() => irPara(i)}
+            aria-label={nomeConta(c)}
+            aria-pressed={c === conta}
+            className={cx("grid h-11 w-5 place-items-center group-hover:pointer-events-auto", !bolinhas && "pointer-events-none")}
+          >
+            <span className={cx("size-1.5 rounded-full transition-colors", c === conta ? "bg-white" : "bg-white/30")} />
           </button>
         ))}
       </div>
@@ -99,9 +121,9 @@ function Inicio({ dados }: { dados: DadosCaixa }) {
       </Link>
       <Contas lancamentos={doMes} conta={conta} mes={mes} />
 
-      <nav aria-label="Anotar" className="grid grid-cols-4">
+      <nav aria-label="Ações" className="grid grid-cols-4">
         {acoes.map((a) => (
-          <Link key={a.tipo} href={`/novo?tipo=${a.tipo}`} className="group flex flex-col items-center gap-2 text-sm font-medium">
+          <Link key={a.href} href={a.href} className="group flex flex-col items-center gap-2 text-sm font-medium">
             <span className="grid size-14 place-items-center rounded-full bg-white/20 transition-[filter] group-hover:brightness-125">
               <a.icone size={24} aria-hidden />
             </span>

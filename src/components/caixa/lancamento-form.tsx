@@ -7,7 +7,7 @@ import { cx } from "@/components/ui";
 import { contasCaixa, daConta, diaLocal, lerCentavos, mesDe, secoesPorTipo, textoCentavos, type Lancamento, type TipoLancamento } from "@/lib/caixa";
 import { apagarLancamento, filtrar, salvarLancamento, useFiltro } from "@/lib/caixa-store";
 import { pessoas, type Dono, type PessoaId } from "@/lib/data";
-import { BotoesCategoria, ComCaixa, Degrade, EscolherDia, Rotulo, Segmentos, nomeConta, tonsTipo } from "./comuns";
+import { BotoesCategoria, ComCaixa, DegradeConta, EscolherDia, Rotulo, Segmentos, corTipo, nomeConta } from "./comuns";
 import { NovoLancamento } from "./novo-lancamento";
 import { SEM_SALVAR, useVoltar } from "./voltar";
 
@@ -79,7 +79,7 @@ function Editar({ original }: { original: Lancamento }) {
 
   return (
     <form onSubmit={salvar} noValidate className="mx-auto max-w-lg">
-      <Degrade tons={tonsTipo[tipo]} />
+      <DegradeConta conta="a" />
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-[17px] font-semibold">Editar lançamento</h1>
         <button type="button" onClick={() => voltar(1)} className="grid size-11 place-items-center rounded-full bg-white/[0.09] hover:bg-white/[0.16]" aria-label="Fechar">
@@ -110,10 +110,10 @@ function Editar({ original }: { original: Lancamento }) {
             setValor(e.target.value);
             setErro("");
           }}
-          className="max-w-[80%] bg-transparent text-center text-6xl font-semibold tracking-tight tabular-nums outline-none placeholder:text-ink/40"
+          className={cx("max-w-[80%] bg-transparent text-center text-6xl font-semibold tracking-tight tabular-nums outline-none placeholder:text-ink/40", corTipo[tipo])}
           style={{ width: `${larguraValor(valor || "0,00")}ch`, caretColor: "var(--color-kiwi)" }}
         />
-        <span className="text-3xl font-semibold text-ink/70">€</span>
+        <span className={cx("text-3xl font-semibold opacity-70", valor ? corTipo[tipo] : "text-ink")}>€</span>
       </label>
 
       <div className="space-y-5">

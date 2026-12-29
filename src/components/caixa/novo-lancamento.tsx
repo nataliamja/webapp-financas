@@ -7,7 +7,7 @@ import { cx } from "@/components/ui";
 import { contasCaixa, daConta, diaLocal, lerCentavos, mesDe, secoesPorTipo, type TipoLancamento } from "@/lib/caixa";
 import { avisarSalvo, filtrar, salvarLancamento, useFiltro, type DadosCaixa } from "@/lib/caixa-store";
 import type { Dono, PessoaId } from "@/lib/data";
-import { BotoesCategoria, Degrade, EscolherDia, Rotulo, Segmentos, ValorGrande, euros, nomeConta, tonsTipo } from "./comuns";
+import { BotoesCategoria, DegradeConta, EscolherDia, Rotulo, Segmentos, ValorGrande, euros, corTipo, nomeConta } from "./comuns";
 import { nomeDia } from "./linha";
 import { FotoConta } from "./perfil-foto";
 import { SEM_SALVAR, useVoltar } from "./voltar";
@@ -129,12 +129,12 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
   if (passo === 2)
     return (
       <div className="mx-auto max-w-lg pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        <Degrade tons={tonsTipo[tipo]} />
+        <DegradeConta conta="a" />
         <button onClick={() => router.back()} className={redondo} aria-label="Voltar para o valor">
           <ChevronLeft size={20} />
         </button>
         <div className="pt-1 pb-6 text-center">
-          <ValorGrande centavos={centavos} className="text-5xl leading-none" />
+          <ValorGrande centavos={centavos} className={cx("text-5xl leading-none", corTipo[tipo])} />
           <p className="mt-3 flex items-center justify-center gap-2 text-[15px]">
             <FotoConta conta={conta} size={22} />
             {nomeConta(conta)} · {nomeDia(data)}
@@ -168,7 +168,7 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-1.25rem-env(safe-area-inset-top))] max-w-lg flex-col pb-[calc(1rem+env(safe-area-inset-bottom))] lg:min-h-[44rem]">
-      <Degrade tons={tonsTipo[tipo]} />
+      <DegradeConta conta="a" />
       <div className="flex items-center justify-between">
         <h1 className="text-[17px] font-semibold">{titulos[tipo]}</h1>
         <button onClick={() => voltar(1)} className={redondo} aria-label="Fechar">
@@ -178,9 +178,9 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
 
       <div className="grid flex-1 place-items-center py-4">
         <p role="status" aria-label="Valor" className="text-6xl font-semibold tracking-tight whitespace-nowrap tabular-nums">
-          <span className={cx(!valor && "text-ink/40")}>{comPontos(valor) || "0"}</span>
+          <span className={cx(valor ? corTipo[tipo] : "text-ink/40")}>{comPontos(valor) || "0"}</span>
           <span aria-hidden className="mx-0.5 inline-block h-[0.8em] w-0.5 animate-pulse bg-kiwi align-[-0.05em]" />
-          <span className="text-3xl text-ink/70"> €</span>
+          <span className={cx("text-3xl", valor ? corTipo[tipo] : "text-ink", "opacity-70")}> €</span>
         </p>
       </div>
 
@@ -215,7 +215,7 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
       <button
         onClick={continuar}
         disabled={!centavos}
-        className="mt-2 min-h-13 w-full rounded-full bg-kiwi text-[17px] font-semibold text-black transition-opacity disabled:opacity-35"
+        className="mt-2 min-h-13 w-full rounded-full bg-white text-[17px] font-semibold text-black transition-opacity disabled:opacity-35"
       >
         {transf ? "Transferir" : "Continuar"}
       </button>
