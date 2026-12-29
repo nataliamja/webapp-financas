@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { Avatar, cx } from "@/components/ui";
-import { diaLocal, type FiltroConta, type SecaoCategorias, type TipoLancamento } from "@/lib/caixa";
+import type { FiltroConta, SecaoCategorias, TipoLancamento } from "@/lib/caixa";
 import { definirQuem, useCaixa, type DadosCaixa } from "@/lib/caixa-store";
 import { pessoas, type Dono } from "@/lib/data";
 import { money } from "@/lib/format";
@@ -116,14 +116,15 @@ const tonsConta: Record<Exclude<FiltroConta, "a">, Tons> = {
   b: ["#7a4be8", "#c04a9c"],
 };
 
-export const tonsTipo: Record<TipoLancamento, Tons> = {
-  gasto: ["#d8483f", "#a63a7c"],
-  entrada: ["#2c9a55", "#0f8a86"],
-  poupanca: ["#b98a24", "#6f9a2a"],
-  transferencia: ["#5b4be0", "#8a4bd0"],
+/** Ao anotar, o fundo é sempre o mesmo e a cor do valor diz o tipo. */
+export const corTipo: Record<TipoLancamento, string> = {
+  gasto: "text-down",
+  entrada: "text-up",
+  poupanca: "text-violet",
+  transferencia: "text-ink",
 };
 
-export const Degrade = ({ tons }: { tons: Tons }) => (
+const Degrade = ({ tons }: { tons: Tons }) => (
   <div aria-hidden className="degrade" style={{ "--tom-1": tons[0], "--tom-2": tons[1] } as CSSProperties} />
 );
 
@@ -230,7 +231,7 @@ export function Segmentos<T extends string>({
   );
 }
 
-export const opcoesFiltro: FiltroConta[] = ["tudo", "casal", "a", "b"];
+export const opcoesFiltro: FiltroConta[] = ["casal", "a", "b", "tudo"];
 
 export function FiltroContas({ valor, onChange }: { valor: FiltroConta; onChange: (c: FiltroConta) => void }) {
   return <Segmentos rotulo="Conta" valor={valor} onChange={onChange} opcoes={opcoesFiltro.map((v) => ({ v, l: nomeConta(v) }))} />;
@@ -275,28 +276,11 @@ export function BotoesCategoria({
 
 export function EscolherDia({ data, onChange }: { data: string; onChange: (d: string) => void }) {
   return (
-    <div role="group" aria-label="Quando" className="flex gap-2">
-      {[
-        { v: diaLocal(), l: "Hoje" },
-        { v: diaLocal(-1), l: "Ontem" },
-      ].map((o) => (
-        <button
-          key={o.v}
-          type="button"
-          aria-pressed={data === o.v}
-          onClick={() => onChange(o.v)}
-          className={cx(
-            "min-h-11 rounded-full border px-4 text-sm",
-            data === o.v ? "border-kiwi bg-kiwi/15" : "border-transparent bg-white/[0.07] text-ink/75",
-          )}
-        >
-          {o.l}
-        </button>
-      ))}
+    <div className="flex">
       <input
         type="date"
         required
-        aria-label="Outra data"
+        aria-label="Data"
         value={data}
         onChange={(e) => e.target.value && onChange(e.target.value)}
         className="min-h-11 min-w-0 flex-1 rounded-full border border-transparent bg-white/[0.07] px-4 text-base outline-none focus:border-kiwi"
