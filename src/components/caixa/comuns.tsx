@@ -27,9 +27,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { Portao } from "@/components/entrar";
 import { Avatar, cx } from "@/components/ui";
 import type { FiltroConta, SecaoCategorias, TipoLancamento } from "@/lib/caixa";
 import { definirQuem, useCaixa, type DadosCaixa } from "@/lib/caixa-store";
+import { useSync } from "@/lib/caixa-sync";
 import { pessoas, type Dono } from "@/lib/data";
 import { money } from "@/lib/format";
 
@@ -311,11 +313,20 @@ function EscolherQuem() {
   );
 }
 
-/** Espera o navegador carregar os dados e, no primeiro uso, pergunta de quem é o aparelho. */
+/** Pede login (se houver banco), espera os dados e entrega o livro caixa com quem está usando. */
 export function ComCaixa({ children }: { children: (dados: DadosCaixa & { quem: "a" | "b" }) => ReactNode }) {
   const dados = useCaixa();
-  if (!dados) return <div className="cartao h-56 animate-pulse" aria-label="Carregando" />;
-  const { quem } = dados;
-  if (!quem) return <EscolherQuem />;
-  return children({ ...dados, quem });
+  const sync = useSync();
+  return (
+    <Portao>
+      {(conta) => {
+        // No primeiro acesso, espera baixar para não mostrar um caixa vazio.
+        const baixando = conta.fase === "dentro" && !dados?.fila && sync !== "erro";
+        if (!dados || baixando) return <div className="cartao h-56 animate-pulse" aria-label="Carregando" />;
+        const quem = conta.fase === "dentro" ? conta.pessoa : dados.quem;
+        if (!quem) return <EscolherQuem />;
+        return children({ ...dados, quem });
+      }}
+    </Portao>
+  );
 }

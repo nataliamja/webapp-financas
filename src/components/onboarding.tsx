@@ -1,22 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, RotateCcw } from "lucide-react";
 import { ProfileRadar } from "./charts";
+import { Portao } from "./entrar";
 import { Avatar, Badge, Card, cx } from "./ui";
 import { pessoas, type PessoaId } from "@/lib/data";
 import { etapas, pontuarBigFive, type Pergunta } from "@/lib/questionarios";
-
-type Respostas = Record<string, number | string | string[]>;
-const chave = (p: PessoaId) => `kiwi:onboarding:${p}`;
-
-function carregar(p: PessoaId): { respostas: Respostas; etapa: number } {
-  try {
-    return JSON.parse(localStorage.getItem(chave(p)) ?? "") as { respostas: Respostas; etapa: number };
-  } catch {
-    return { respostas: {}, etapa: 0 };
-  }
-}
+import { abrir, enviar, gravarAqui, lerAqui, type Respostas } from "@/lib/questionarios-store";
 
 function Campo({ q, valor, onChange }: { q: Pergunta; valor: Respostas[string] | undefined; onChange: (v: Respostas[string]) => void }) {
   if (q.tipo === "escala") {
@@ -96,19 +87,57 @@ function Campo({ q, valor, onChange }: { q: Pergunta; valor: Respostas[string] |
 }
 
 export function Onboarding() {
+  // A chave recomeça a tela se outra pessoa entrar.
+  return <Portao>{(conta) => <Questionario key={conta.fase === "dentro" ? conta.pessoa : "local"} eu={conta.fase === "dentro" ? conta.pessoa : null} />}</Portao>;
+}
+
+const textoEstado = { aqui: "salvo neste navegador", enviando: "salvando…", banco: "salvo na sua conta", erro: "salvo aqui, sem conexão com o banco" };
+
+/** `eu`: quem está logado, que só acessa as próprias respostas. null = sem banco configurado. */
+function Questionario({ eu }: { eu: PessoaId | null }) {
   const [pessoa, setPessoa] = useState<PessoaId | null>(null);
   const [respostas, setRespostas] = useState<Respostas>({});
   const [etapa, setEtapa] = useState(0);
+  const [abrindo, setAbrindo] = useState(false);
+  const [estado, setEstado] = useState<keyof typeof textoEstado>("aqui");
+  const espera = useRef<{ relogio: ReturnType<typeof setTimeout>; enviar: () => void } | null>(null);
 
-  const escolher = (p: PessoaId) => {
-    const salvo = carregar(p);
+  // Ao sair da tela, envia o que ainda estava esperando.
+  useEffect(
+    () => () => {
+      if (!espera.current) return;
+      clearTimeout(espera.current.relogio);
+      espera.current.enviar();
+    },
+    [],
+  );
+
+  const escolher = async (p: PessoaId) => {
+    setAbrindo(true);
+    const { avaliacao, ok } = eu ? await abrir(p) : { avaliacao: lerAqui(p), ok: false };
+    setAbrindo(false);
     setPessoa(p);
-    setRespostas(salvo.respostas ?? {});
-    setEtapa(salvo.etapa ?? 0);
+    setRespostas(avaliacao.respostas);
+    setEtapa(avaliacao.etapa);
+    setEstado(eu ? (ok ? "banco" : "erro") : "aqui");
   };
 
   const salvar = (r: Respostas, e: number) => {
-    if (pessoa) localStorage.setItem(chave(pessoa), JSON.stringify({ respostas: r, etapa: e }));
+    if (!pessoa) return;
+    const a = { respostas: r, etapa: e, atualizadoEm: new Date().toISOString() };
+    gravarAqui(pessoa, a);
+    if (!eu) return;
+    if (espera.current) clearTimeout(espera.current.relogio);
+    setEstado("enviando");
+    // Espera uma pausa, para não enviar a cada letra.
+    const mandar = async () => {
+      const este = espera.current;
+      const ok = await enviar(eu, a);
+      if (espera.current !== este) return; // já há uma resposta mais nova
+      espera.current = null;
+      setEstado(ok ? "banco" : "erro");
+    };
+    espera.current = { relogio: setTimeout(mandar, 800), enviar: mandar };
   };
 
   const responder = (id: string, v: Respostas[string]) => {
@@ -126,13 +155,13 @@ export function Onboarding() {
   if (!pessoa) {
     return (
       <div className="grid gap-5 md:grid-cols-2">
-        {(["a", "b"] as const).map((id) => (
-          <button key={id} onClick={() => escolher(id)} className="card p-6 text-left transition-colors hover:border-line-strong">
+        {(eu ? [eu] : (["a", "b"] as const)).map((id) => (
+          <button key={id} disabled={abrindo} onClick={() => void escolher(id)} className="card p-6 text-left transition-colors hover:border-line-strong disabled:opacity-60">
             <Avatar dono={id} size={40} />
             <p className="mt-4 text-xl font-medium">{pessoas[id].nome}</p>
             <p className="mt-1 text-sm text-muted">Responder ou continuar a avaliação individual</p>
             <p className="mt-6 flex items-center gap-1 text-sm text-kiwi">
-              Começar <ArrowRight size={14} />
+              {abrindo ? "Abrindo…" : "Começar"} <ArrowRight size={14} />
             </p>
           </button>
         ))}
@@ -151,9 +180,11 @@ export function Onboarding() {
           <Avatar dono={pessoa} size={30} />
           <div>
             <p className="text-sm font-medium">{pessoas[pessoa].nome}</p>
-            <button onClick={() => setPessoa(null)} className="text-xs text-muted hover:text-ink">
-              trocar pessoa
-            </button>
+            {!eu && (
+              <button onClick={() => setPessoa(null)} className="text-xs text-muted hover:text-ink">
+                trocar pessoa
+              </button>
+            )}
           </div>
         </div>
         <ol className="space-y-1">
@@ -228,7 +259,7 @@ export function Onboarding() {
               <ArrowLeft size={14} /> Voltar
             </button>
             <span className="text-xs text-faint">
-              {respondidas}/{atual.perguntas.length} respondidas · salvo neste navegador
+              {respondidas}/{atual.perguntas.length} respondidas · {textoEstado[estado]}
             </span>
             <button onClick={() => ir(etapa + 1)} className="flex items-center gap-2 rounded-xl bg-kiwi px-4 py-2.5 text-sm font-medium text-black hover:brightness-110">
               {etapa === etapas.length - 1 ? "Ver resultado" : "Próxima etapa"} <ArrowRight size={14} />

@@ -14,7 +14,7 @@ export default function OnboardingPage() {
       />
       <Onboarding />
       <Disclaimer>
-        As respostas ficam salvas apenas neste navegador por enquanto. Os resultados são para autoconhecimento — não substituem avaliação
+        Com login, as respostas ficam na sua conta e só você as acessa; sem login, só neste navegador. Os resultados são para autoconhecimento — não substituem avaliação
         psicológica nem aconselhamento financeiro profissional.
       </Disclaimer>
     </>
