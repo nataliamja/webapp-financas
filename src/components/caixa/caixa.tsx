@@ -25,7 +25,7 @@ const BOLINHAS_MS = 1200;
 function Resumo({ lancamentos, conta, mes, atual }: { lancamentos: Lancamento[]; conta: FiltroConta; mes: string; atual: boolean }) {
   const r = resumir(lancamentos, conta);
   return (
-    <section aria-label={nomeConta(conta)} aria-hidden={!atual} className="w-full shrink-0 snap-center snap-always px-4 pt-10 pb-6 text-center">
+    <section aria-label={nomeConta(conta)} inert={!atual} className="flex w-full shrink-0 snap-center snap-always flex-col px-4 pt-10 text-center">
       <h1 className="text-lg font-medium">{nomeConta(conta)}</h1>
       <ValorGrande centavos={r.sobrou} className="mt-1 text-[clamp(3rem,16vw,4.25rem)] leading-none" />
       <p className="mt-3 text-[15px]">
@@ -36,11 +36,23 @@ function Resumo({ lancamentos, conta, mes, atual }: { lancamentos: Lancamento[];
       </p>
       <Transferido centavos={r.transferido} className="mt-1 text-sm" />
       {r.guardado > 0 && <p className="mt-1 text-sm text-ink/75 tabular-nums">Guardado {euros(r.guardado)}</p>}
+      {/* Espaço das bolinhas, que não deslizam. */}
+      <div className="h-22 shrink-0" />
+      <nav aria-label="Ações" className="mt-auto grid grid-cols-4">
+        {acoes.map((a) => (
+          <Link key={a.href} href={a.href} draggable={false} className="group flex flex-col items-center gap-2 text-sm font-medium">
+            <span className="vidro-camada vidro-botao grid size-14 place-items-center transition-[filter] group-hover:brightness-125">
+              <a.icone size={24} aria-hidden />
+            </span>
+            {a.l}
+          </Link>
+        ))}
+      </nav>
     </section>
   );
 }
 
-/** Topo que desliza para o lado: cada parada é uma conta, e as bolinhas aparecem por um instante na troca. */
+/** Topo que desliza para o lado: cada parada é uma conta, com saldo e botões, e as bolinhas aparecem por um instante na troca. */
 function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta: FiltroConta; mes: string }) {
   const trilho = useRef<HTMLDivElement>(null);
   const indice = opcoesFiltro.indexOf(conta);
@@ -71,8 +83,9 @@ function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta:
   };
 
   return (
-    <>
-      <div ref={trilho} onScroll={aoDeslizar} className="deslizar -mx-4">
+    <div className="relative">
+      {/* O respiro embaixo é para a sombra dos botões não ser cortada. */}
+      <div ref={trilho} onScroll={aoDeslizar} className="deslizar -mx-4 pb-6">
         {opcoesFiltro.map((c) => (
           <Resumo key={c} lancamentos={lancamentos} conta={c} mes={mes} atual={c === conta} />
         ))}
@@ -82,7 +95,7 @@ function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta:
         role="group"
         aria-label="Conta"
         className={cx(
-          "group mx-auto mb-5 flex w-fit transition-opacity duration-300 hover:opacity-100 has-focus-visible:opacity-100",
+          "group absolute inset-x-0 bottom-32 mx-auto flex w-fit transition-opacity duration-300 hover:opacity-100 has-focus-visible:opacity-100",
           !bolinhas && "opacity-0",
         )}
       >
@@ -98,7 +111,7 @@ function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta:
           </button>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -121,18 +134,7 @@ function Inicio({ dados }: { dados: DadosCaixa }) {
       </Link>
       <Contas lancamentos={doMes} conta={conta} mes={mes} />
 
-      <nav aria-label="Ações" className="grid grid-cols-4">
-        {acoes.map((a) => (
-          <Link key={a.href} href={a.href} className="group flex flex-col items-center gap-2 text-sm font-medium">
-            <span className="grid size-14 place-items-center rounded-full bg-white/20 transition-[filter] group-hover:brightness-125">
-              <a.icone size={24} aria-hidden />
-            </span>
-            {a.l}
-          </Link>
-        ))}
-      </nav>
-
-      <section aria-label="Últimos lançamentos" className="cartao mt-8 overflow-hidden pt-2">
+      <section aria-label="Últimos lançamentos" className="vidro-camada mt-2 overflow-hidden pt-2">
         {recentes.length === 0 ? (
           <p className="px-6 pt-6 pb-8 text-center text-sm text-muted">Nada anotado ainda. Toque em Gasto ou Entrada para começar.</p>
         ) : (

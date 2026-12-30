@@ -18,6 +18,7 @@ function Mes({ dados }: { dados: DadosCaixa }) {
     <div className="mx-auto max-w-lg">
       <DegradeConta conta={conta} />
       <Passador
+        vidro
         titulo={nomeMes(mes)}
         anterior="Mês anterior"
         proximo="Próximo mês"
@@ -26,7 +27,7 @@ function Mes({ dados }: { dados: DadosCaixa }) {
           filtrar({ mes: novo === atual ? null : novo });
         }}
       />
-      <FiltroContas valor={conta} onChange={(c) => filtrar({ conta: c })} />
+      <FiltroContas vidro valor={conta} onChange={(c) => filtrar({ conta: c })} />
 
       <dl className="mt-6 grid grid-cols-3 text-center">
         {[
