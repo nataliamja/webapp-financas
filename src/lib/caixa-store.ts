@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Onde o livro caixa fica guardado. Hoje: localStorage deste aparelho.
- * Quando houver banco (Supabase), só este arquivo precisa mudar — as telas usam
- * `useCaixa` e as funções exportadas aqui.
+ * Onde o livro caixa fica guardado. As telas usam `useCaixa` e as funções exportadas aqui.
+ * Tudo é gravado primeiro no localStorage (rápido e funciona sem internet); com login, a `fila`
+ * diz o que falta enviar e `caixa-sync.ts` troca os dados com o Supabase.
  */
 import { useSyncExternalStore } from "react";
 import type { FiltroConta, Lancamento } from "./caixa";
@@ -17,15 +17,20 @@ export type DadosCaixa = {
   /** Em centavos: quanto havia em cada conta antes do primeiro lançamento. */
   saldosIniciais: Record<Dono, number>;
   lancamentos: Lancamento[];
+  /** O que falta enviar ao banco; null = este aparelho nunca sincronizou. */
+  fila: Fila | null;
 };
 
+/** Ids a enviar e a apagar, e contas cujo saldo inicial mudou. */
+export type Fila = { enviar: string[]; apagar: string[]; saldos: Dono[] };
+
 const CHAVE = "kiwi:caixa";
-const vazio: DadosCaixa = { versao: 1, quem: null, ultimaConta: null, saldosIniciais: { casal: 0, a: 0, b: 0 }, lancamentos: [] };
+const vazio: DadosCaixa = { versao: 1, quem: null, ultimaConta: null, saldosIniciais: { casal: 0, a: 0, b: 0 }, lancamentos: [], fila: null };
 
 const donos: unknown[] = ["casal", "a", "b"];
 const tipos: unknown[] = ["gasto", "entrada", "poupanca", "transferencia"];
 
-function lancamentoValido(x: unknown): x is Lancamento {
+export function lancamentoValido(x: unknown): x is Lancamento {
   if (typeof x !== "object" || x === null) return false;
   const l = x as Record<string, unknown>;
   return (
@@ -45,6 +50,14 @@ function lancamentoValido(x: unknown): x is Lancamento {
   );
 }
 
+function filaValida(f: unknown): Fila | null {
+  if (typeof f !== "object" || f === null) return null;
+  const { enviar, apagar, saldos } = f as Record<string, unknown>;
+  const textos = (x: unknown): x is string[] => Array.isArray(x) && x.every((i) => typeof i === "string");
+  if (!textos(enviar) || !textos(apagar) || !textos(saldos)) return null;
+  return { enviar, apagar, saldos: saldos.filter((c) => donos.includes(c)) as Dono[] };
+}
+
 /** Lança erro se o texto não for um livro caixa do Kiwi. */
 function interpretar(texto: string): DadosCaixa {
   const d = JSON.parse(texto) as Partial<DadosCaixa> | null;
@@ -56,6 +69,7 @@ function interpretar(texto: string): DadosCaixa {
     ultimaConta: donos.includes(d.ultimaConta) ? d.ultimaConta! : null,
     saldosIniciais: { casal: saldo("casal"), a: saldo("a"), b: saldo("b") },
     lancamentos: d.lancamentos,
+    fila: filaValida(d.fila),
   };
 }
 
@@ -65,7 +79,7 @@ const ouvintes = new Set<() => void>();
 const avisar = () => ouvintes.forEach((f) => f());
 let cache: DadosCaixa | null = null;
 
-function ler(): DadosCaixa {
+export function ler(): DadosCaixa {
   if (cache) return cache;
   let texto: string | null = null;
   try {
@@ -82,7 +96,7 @@ function ler(): DadosCaixa {
 }
 
 /** Devolve false se o navegador não deixou gravar (sem espaço ou modo privado). */
-function gravar(mudar: (d: DadosCaixa) => DadosCaixa): boolean {
+export function gravar(mudar: (d: DadosCaixa) => DadosCaixa): boolean {
   cache = null; // relê: outra aba pode ter gravado
   const novo = mudar(ler());
   try {
@@ -112,6 +126,39 @@ function assinar(f: () => void) {
 /** null enquanto a página ainda é a versão pré-renderizada no servidor. */
 export const useCaixa = () => useSyncExternalStore<DadosCaixa | null>(assinar, ler, () => null);
 
+/** Apaga a cópia deste aparelho (ao sair da conta). */
+export function esquecerCaixa() {
+  try {
+    localStorage.removeItem(CHAVE);
+  } catch {}
+  cache = null;
+  avisar();
+}
+
+/* ───────────────────────── Fila de envio ───────────────────────── */
+
+const mais = <T,>(lista: T[], novos: T[]) => [...new Set([...lista, ...novos])];
+const menos = <T,>(lista: T[], fora: T[]) => lista.filter((x) => !fora.includes(x));
+
+/** Antes da primeira sincronização não há fila: nela, tudo o que está no aparelho é enviado. */
+function enfileirar(fila: Fila | null, m: Partial<Fila>): Fila | null {
+  if (!fila) return null;
+  const { enviar = [], apagar = [], saldos = [] } = m;
+  return { enviar: menos(mais(fila.enviar, enviar), apagar), apagar: menos(mais(fila.apagar, apagar), enviar), saldos: mais(fila.saldos, saldos) };
+}
+
+let aoMudar = () => {};
+/** `caixa-sync.ts` registra aqui o envio, chamado depois de cada mudança feita na tela. */
+export function quandoMudar(f: () => void) {
+  aoMudar = f;
+}
+
+function agir(mudar: (d: DadosCaixa) => DadosCaixa) {
+  const ok = gravar(mudar);
+  if (ok) aoMudar();
+  return ok;
+}
+
 /* ───────────────────────── Ações ───────────────────────── */
 
 /** `crypto.randomUUID` só existe em HTTPS; assim também funciona testando pelo IP da rede local. */
@@ -129,24 +176,28 @@ export type NovoLancamento = Omit<Lancamento, "id" | "criadoEm" | "atualizadoEm"
 export function salvarLancamento(l: NovoLancamento, id?: string): string | null {
   const agora = new Date().toISOString();
   const idFinal = id ?? novoId();
-  const ok = gravar((d) => {
+  const ok = agir((d) => {
     const antigo = d.lancamentos.find((x) => x.id === idFinal);
-    const novo: Lancamento = { ...l, id: idFinal, criadoEm: antigo?.criadoEm ?? agora, atualizadoEm: agora };
+    // Sempre depois da versão anterior, mesmo se o relógio do outro aparelho estiver adiantado.
+    const atualizadoEm = antigo && antigo.atualizadoEm >= agora ? new Date(Date.parse(antigo.atualizadoEm) + 1).toISOString() : agora;
+    const novo: Lancamento = { ...l, id: idFinal, criadoEm: antigo?.criadoEm ?? agora, atualizadoEm };
     return {
       ...d,
       ultimaConta: l.conta,
       lancamentos: antigo ? d.lancamentos.map((x) => (x.id === idFinal ? novo : x)) : [...d.lancamentos, novo],
+      fila: enfileirar(d.fila, { enviar: [idFinal] }),
     };
   });
   return ok ? idFinal : null;
 }
 
-export const apagarLancamento = (id: string) => gravar((d) => ({ ...d, lancamentos: d.lancamentos.filter((l) => l.id !== id) }));
+export const apagarLancamento = (id: string) =>
+  agir((d) => ({ ...d, lancamentos: d.lancamentos.filter((l) => l.id !== id), fila: enfileirar(d.fila, { apagar: [id] }) }));
 export const definirQuem = (quem: PessoaId) => gravar((d) => ({ ...d, quem }));
 export const definirSaldoInicial = (conta: Dono, centavos: number) =>
-  gravar((d) => ({ ...d, saldosIniciais: { ...d.saldosIniciais, [conta]: centavos } }));
+  agir((d) => ({ ...d, saldosIniciais: { ...d.saldosIniciais, [conta]: centavos }, fila: enfileirar(d.fila, { saldos: [conta] }) }));
 
-export const exportar = () => JSON.stringify(ler(), null, 2);
+export const exportar = () => JSON.stringify({ ...ler(), fila: undefined }, null, 2);
 
 /** Junta um backup ao que já existe; se o mesmo lançamento está nos dois, vale o editado por último. */
 export function importar(texto: string): { ok: true; novos: number } | { ok: false; erro: string } {
@@ -157,16 +208,22 @@ export function importar(texto: string): { ok: true; novos: number } | { ok: fal
     return { ok: false, erro: "Este arquivo não é um backup do Kiwi." };
   }
   let novos = 0;
-  const ok = gravar((d) => {
+  const ok = agir((d) => {
+    const mudaram: string[] = [];
     const m = new Map(d.lancamentos.map((l) => [l.id, l]));
     for (const l of vindo.lancamentos) {
       const atual = m.get(l.id);
       if (!atual) novos++;
-      if (!atual || l.atualizadoEm > atual.atualizadoEm) m.set(l.id, l);
+      if (!atual || l.atualizadoEm > atual.atualizadoEm) {
+        m.set(l.id, l);
+        mudaram.push(l.id);
+      }
     }
     const s = d.saldosIniciais;
     const v = vindo.saldosIniciais;
-    return { ...d, saldosIniciais: { casal: s.casal || v.casal, a: s.a || v.a, b: s.b || v.b }, lancamentos: [...m.values()] };
+    const saldosIniciais = { casal: s.casal || v.casal, a: s.a || v.a, b: s.b || v.b };
+    const saldos = (["casal", "a", "b"] as const).filter((c) => saldosIniciais[c] !== s[c]);
+    return { ...d, saldosIniciais, lancamentos: [...m.values()], fila: enfileirar(d.fila, { enviar: mudaram, saldos }) };
   });
   return ok ? { ok, novos } : { ok, erro: "O navegador não deixou salvar neste aparelho." };
 }

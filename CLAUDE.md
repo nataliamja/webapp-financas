@@ -39,8 +39,12 @@ src/app/                      uma pasta por tela (App Router)
 src/components/               ui.tsx (Card, Stat, Progress, OrigemTag…), charts.tsx, sidebar.tsx…
 src/components/caixa/         telas do livro caixa
 src/lib/caixa.ts              livro caixa: tipos e cálculos (valores em centavos inteiros)
-src/lib/caixa-store.ts        onde o livro caixa é guardado (hoje localStorage; trocar aqui quando houver Supabase)
-src/lib/fotos-store.ts        fotos de perfil (localStorage `kiwi:fotos`, fora do backup)
+src/lib/caixa-store.ts        livro caixa no aparelho (localStorage) e fila do que falta enviar
+src/lib/caixa-sync.ts         envia a fila e baixa do Supabase (vale a edição mais recente)
+src/lib/conta-store.ts        login e quem é a pessoa logada; components/entrar.tsx tem a tela de login (`Portao`)
+src/lib/questionarios-store.ts respostas do onboarding (aparelho + Supabase)
+supabase/migrations/          SQL do banco, igual ao que foi aplicado no projeto
+src/lib/fotos-store.ts        fotos de perfil (Supabase, com cópia em `kiwi:fotos`; fora do backup)
 src/lib/data.ts               DADOS DE EXEMPLO + tipos (pessoas, contas, cartões, transações, metas, perfis…)
 src/lib/projecoes.ts          projeções, cenários e estimativa de pensão espanhola
 src/lib/questionarios.ts      perguntas do onboarding e pontuação do Big Five (TIPI)
@@ -49,11 +53,14 @@ src/lib/format.ts             formatação de moeda (EUR), %, datas em pt-BR
 
 ## Estado atual
 
-- O **livro caixa** (`/`, `/novo`, `/historico`, `/metricas`, `/ajustes`) usa dados reais, salvos só no `localStorage` de cada aparelho (`kiwi:caixa`), sem sincronizar. Há exportar/importar em Ajustes.
-- As **demais telas usam dados de exemplo** de `src/lib/data.ts` e mostram um aviso disso (`components/moldura.tsx`). Ainda não há banco de dados nem login.
-- As respostas do onboarding ficam salvas só no `localStorage` do navegador (`kiwi:onboarding:a|b`).
+- O **livro caixa** (`/`, `/novo`, `/historico`, `/metricas`, `/ajustes`) usa dados reais: grava no aparelho (`kiwi:caixa`) e sincroniza com o **Supabase**. Funciona sem conexão com o banco e envia depois. Há exportar/importar em Ajustes.
+- **Login** por e-mail e senha. As contas são criadas no painel do Supabase, e a tabela `membros` liga cada uma a `a` ou `b`; sem essa ligação, ninguém vê nada. O app não consegue alterar `membros`.
+- Sem as variáveis `NEXT_PUBLIC_SUPABASE_*` (veja `.env.example`), o app funciona sem login e só no aparelho.
+- As **demais telas usam dados de exemplo** de `src/lib/data.ts` e mostram um aviso disso (`components/moldura.tsx`).
+- As respostas do onboarding ficam no Supabase, e **cada pessoa só acessa as próprias**, com cópia em `kiwi:onboarding:a|b`.
 - `a` é Alex e `b` é Natalia. Para trocar os nomes, edite `pessoas` em `src/lib/data.ts`.
-- Próximo passo grande: Supabase (banco, migrations e login de cada pessoa), a ser configurado pelo computador da Natalia. Não criar nem vincular projeto Supabase pelo computador do Alex.
+- **Banco:** toda tabela nova precisa de RLS e de uma migration em `supabase/migrations/`. Mudanças no projeto Supabase são feitas pelo computador da Natalia, não pelo do Alex. O repositório é público: nunca colocar e-mails, senhas ou a chave `secret` no código.
+- Próximo passo grande: trocar os dados de exemplo das demais telas por dados reais.
 
 ## Regras de produto (manter em toda mudança)
 

@@ -1,13 +1,61 @@
 "use client";
 
 import { useState, type ChangeEvent } from "react";
-import { Download, Upload } from "lucide-react";
+import { Download, LogOut, RefreshCw, Upload } from "lucide-react";
 import { contasCaixa, diaLocal, lerCentavos, textoCentavos } from "@/lib/caixa";
 import { definirQuem, definirSaldoInicial, exportar, importar } from "@/lib/caixa-store";
+import { faltaEnviar, sair, sincronizar, useSync } from "@/lib/caixa-sync";
+import { useConta } from "@/lib/conta-store";
 import { pessoas, type Dono, type PessoaId } from "@/lib/data";
 import { removerFoto, salvarFoto, useFotos } from "@/lib/fotos-store";
 import { ComCaixa, DegradeConta, Segmentos, nomeConta } from "./comuns";
 import { FotoPessoa } from "./perfil-foto";
+import { esquecerAvaliacao, enviar as enviarAvaliacao, lerAqui } from "@/lib/questionarios-store";
+
+const botao = "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-white/[0.09] text-sm font-medium hover:bg-white/[0.16]";
+
+function MinhaConta({ pessoa, email }: { pessoa: PessoaId; email: string }) {
+  const sync = useSync();
+  const [msg, setMsg] = useState("");
+  const [saindo, setSaindo] = useState(false);
+
+  const encerrar = async () => {
+    setSaindo(true);
+    setMsg("");
+    const respostas = lerAqui(pessoa);
+    const guardou = !respostas.atualizadoEm || (await enviarAvaliacao(pessoa, respostas));
+    if (guardou && (await sair())) return esquecerAvaliacao(pessoa);
+    setSaindo(false);
+    setMsg("Ainda há dados que não foram enviados. Conecte à internet e tente de novo, para não perder nada.");
+  };
+
+  return (
+    <div className="cartao p-5">
+      <h2 className="font-semibold">Conta de {pessoas[pessoa].nome}</h2>
+      <p className="mt-1 text-sm break-words text-muted">{email}</p>
+      <p role="status" className={`mt-3 text-sm ${sync === "erro" ? "text-warn" : "text-muted"}`}>
+        {sync === "ok"
+          ? "Sincronizado: os dois veem os mesmos lançamentos."
+          : sync === "sincronizando"
+            ? "Sincronizando…"
+            : faltaEnviar()
+              ? "Sem conexão com o banco. O que você anotou está salvo aqui e será enviado depois."
+              : "Sem conexão com o banco. Pode haver novidades do outro que ainda não aparecem aqui."}
+      </p>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <button onClick={() => void sincronizar()} disabled={sync === "sincronizando"} className={`${botao} disabled:opacity-50`}>
+          <RefreshCw size={16} /> Sincronizar
+        </button>
+        <button onClick={encerrar} disabled={saindo} className={`${botao} disabled:opacity-50`}>
+          <LogOut size={16} /> {saindo ? "Saindo…" : "Sair"}
+        </button>
+      </div>
+      <p role="alert" className="mt-3 text-sm text-down empty:hidden">
+        {msg}
+      </p>
+    </div>
+  );
+}
 
 function SaldoInicial({ conta, centavos }: { conta: Dono; centavos: number }) {
   const [texto, setTexto] = useState(centavos ? textoCentavos(centavos) : "");
@@ -44,7 +92,7 @@ function SaldoInicial({ conta, centavos }: { conta: Dono; centavos: number }) {
   );
 }
 
-function Backup() {
+function Backup({ comBanco }: { comBanco: boolean }) {
   const [msg, setMsg] = useState("");
 
   const baixar = () => {
@@ -65,13 +113,14 @@ function Backup() {
     setMsg(r.ok ? `Backup importado. Lançamentos novos: ${r.novos}.` : r.erro);
   };
 
-  const botao = "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-white/[0.09] text-sm font-medium hover:bg-white/[0.16]";
   return (
     <div className="cartao p-5">
       <h2 className="font-semibold">Backup</h2>
       <p className="mt-1 text-sm text-muted">
-        Por enquanto os lançamentos ficam só neste aparelho e não aparecem no do outro. Exporte de vez em quando. Importar junta os dados, sem
-        apagar os daqui.
+        {comBanco
+          ? "Uma cópia dos lançamentos em arquivo, para guardar por segurança."
+          : "Por enquanto os lançamentos ficam só neste aparelho e não aparecem no do outro. Exporte de vez em quando."}{" "}
+        Importar junta os dados, sem apagar os daqui.
       </p>
       <div className="mt-4 grid grid-cols-2 gap-3">
         <button onClick={baixar} className={botao}>
@@ -89,7 +138,7 @@ function Backup() {
   );
 }
 
-function Fotos() {
+function Fotos({ comBanco }: { comBanco: boolean }) {
   const fotos = useFotos();
   const [erro, setErro] = useState("");
 
@@ -105,7 +154,7 @@ function Fotos() {
   return (
     <div className="cartao p-5">
       <h2 className="font-semibold">Fotos de perfil</h2>
-      <p className="mt-1 text-sm text-muted">Aparecem no topo da conta de cada um. Ficam só neste aparelho.</p>
+      <p className="mt-1 text-sm text-muted">Aparecem no topo da conta de cada um. {comBanco ? "Os dois veem as mesmas fotos." : "Ficam só neste aparelho."}</p>
       <div className="mt-4 grid grid-cols-2 gap-3">
         {(["a", "b"] as const).map((p) => (
           <div key={p} className="flex flex-col items-center gap-1">
@@ -116,7 +165,7 @@ function Fotos() {
               <input type="file" accept="image/*" aria-label={`Foto de ${pessoas[p].nome}`} onChange={(e) => escolher(p, e)} className="sr-only" />
             </label>
             {fotos[p] && (
-              <button onClick={() => removerFoto(p)} aria-label={`Remover foto de ${pessoas[p].nome}`} className="min-h-11 px-3 text-xs text-down">
+              <button onClick={async () => setErro((await removerFoto(p)) ? "" : "Não foi possível remover a foto. Tente de novo.")} aria-label={`Remover foto de ${pessoas[p].nome}`} className="min-h-11 px-3 text-xs text-down">
                 Remover
               </button>
             )}
@@ -131,22 +180,28 @@ function Fotos() {
 }
 
 export function Ajustes() {
+  const conta = useConta();
+  const comBanco = conta.fase === "dentro";
   return (
     <ComCaixa>
       {(dados) => (
         <div className="mx-auto max-w-lg space-y-4">
           <DegradeConta conta="tudo" />
           <h1 className="py-2 text-center text-[17px] font-semibold">Ajustes do caixa</h1>
-          <div className="cartao p-5">
-            <h2 className="mb-3 font-semibold">Quem usa este aparelho</h2>
-            <Segmentos
-              rotulo="Quem usa este aparelho"
-              valor={dados.quem}
-              opcoes={(["a", "b"] as const).map((v) => ({ v, l: pessoas[v].nome }))}
-              onChange={definirQuem}
-            />
-          </div>
-          <Fotos />
+          {conta.fase === "dentro" ? (
+            <MinhaConta pessoa={conta.pessoa} email={conta.email} />
+          ) : (
+            <div className="cartao p-5">
+              <h2 className="mb-3 font-semibold">Quem usa este aparelho</h2>
+              <Segmentos
+                rotulo="Quem usa este aparelho"
+                valor={dados.quem}
+                opcoes={(["a", "b"] as const).map((v) => ({ v, l: pessoas[v].nome }))}
+                onChange={definirQuem}
+              />
+            </div>
+          )}
+          <Fotos comBanco={comBanco} />
           <div className="cartao p-5">
             <h2 className="font-semibold">Saldo inicial</h2>
             <p className="mt-1 mb-2 text-sm text-muted">Quanto havia em cada conta antes do primeiro lançamento. Não conta como entrada do mês.</p>
@@ -156,7 +211,7 @@ export function Ajustes() {
               ))}
             </div>
           </div>
-          <Backup />
+          <Backup comBanco={comBanco} />
         </div>
       )}
     </ComCaixa>

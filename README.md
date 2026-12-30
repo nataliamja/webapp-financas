@@ -14,7 +14,7 @@ App de finanças pessoais do casal, feito com [Next.js](https://nextjs.org) (App
 git clone https://github.com/nataliamja/webapp-financas.git
 cd webapp-financas
 npm install
-cp .env.example .env.local   # variáveis de ambiente locais (não vão pro git)
+cp .env.example .env.local   # preencha com a URL e a chave "publishable" do Supabase
 npm run dev
 ```
 
