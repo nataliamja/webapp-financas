@@ -4,10 +4,21 @@ import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ArrowDown, ChevronLeft, Delete, Plus, X } from "lucide-react";
 import { cx } from "@/components/ui";
-import { contasCaixa, daConta, diaLocal, lerCentavos, mesDe, secoesPorTipo, type TipoLancamento } from "@/lib/caixa";
+import {
+  ASSINATURAS,
+  OUTRA_ASSINATURA,
+  contasCaixa,
+  daConta,
+  diaLocal,
+  lerCentavos,
+  mesDe,
+  secoesAssinaturas,
+  secoesPorTipo,
+  type TipoLancamento,
+} from "@/lib/caixa";
 import { avisarSalvo, filtrar, salvarLancamento, useFiltro, type DadosCaixa } from "@/lib/caixa-store";
 import type { Dono, PessoaId } from "@/lib/data";
-import { BotoesCategoria, DegradeConta, EscolherDia, Rotulo, Segmentos, ValorGrande, euros, corTipo, nomeConta } from "./comuns";
+import { BotoesCategoria, EscolherDia, FundoPreto, Rotulo, Segmentos, ValorGrande, botaoVidro, euros, corTipo, nomeConta } from "./comuns";
 import { nomeDia } from "./linha";
 import { FotoConta } from "./perfil-foto";
 import { SEM_SALVAR, useVoltar } from "./voltar";
@@ -42,12 +53,12 @@ const comPontos = (valor: string) => valor.replace(/^\d+/, (n) => n.replace(/\B(
 
 const opcoesConta = contasCaixa.map((v) => ({ v, l: nomeConta(v) }));
 
-/** Passo 1: quanto, conta e dia. Passo 2: tocar na categoria já salva. Transferência só tem o passo 1. */
+/** Passo 1: quanto, conta e dia. Passo 2: tocar na categoria já salva; Assinaturas abre o passo 3, com qual delas. Transferência só tem o passo 1. */
 export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem: PessoaId; tipo: TipoLancamento }) {
   const voltar = useVoltar();
   const router = useRouter();
   const filtro = useFiltro();
-  const [passo, setPasso] = useState<1 | 2>(1);
+  const [passo, setPasso] = useState<1 | 2 | 3>(1);
   const [valor, setValor] = useState("");
   const [conta, setConta] = useState<Dono>(filtro.conta === "tudo" ? (dados.ultimaConta ?? quem) : filtro.conta);
   const [destino, setDestino] = useState<Dono | null>(null);
@@ -61,13 +72,13 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
   const destinos = opcoesConta.filter((o) => o.v !== conta);
   const destinoFinal = destino && destino !== conta ? destino : destinos[0].v;
 
-  const salvar = (categoria: string) => {
+  const salvar = (categoria: string, assinatura?: string) => {
     if (salvo.current) return; // toque duplo
     const l = {
       tipo,
       centavos,
       categoria,
-      descricao: nota?.trim() ?? "",
+      descricao: [assinatura, nota?.trim()].filter(Boolean).join(" · "),
       conta,
       contaDestino: transf ? destinoFinal : undefined,
       // Na conta individual quem lança é o dono; na geral e em transferências, quem usa o aparelho.
@@ -82,18 +93,28 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
       mes: mes === mesDe(diaLocal()) ? null : mes,
       conta: daConta({ ...l, id, criadoEm: "", atualizadoEm: "" }, filtro.conta) ? filtro.conta : "tudo",
     });
-    const onde = transf ? `${nomeConta(conta)} → ${nomeConta(destinoFinal)}` : `${categoria} em ${nomeConta(conta)}`;
+    const onde = transf ? `${nomeConta(conta)} → ${nomeConta(destinoFinal)}` : `${assinatura ?? categoria} em ${nomeConta(conta)}`;
     avisarSalvo({ id, texto: `${euros(centavos)} · ${onde}` });
     voltar(passo);
+  };
+
+  const avancar = (n: 2 | 3) => {
+    // Uma entrada no histórico, para o gesto de voltar do celular ir ao passo anterior.
+    window.history.pushState({ kiwiPasso: n }, "");
+    setPasso(n);
+    window.scrollTo(0, 0);
   };
 
   const continuar = () => {
     if (!centavos) return;
     if (transf) return salvar("Transferência");
-    // Uma entrada no histórico, para o gesto de voltar do celular ir do passo 2 ao 1.
-    window.history.pushState({ kiwiPasso: 2 }, "");
-    setPasso(2);
-    window.scrollTo(0, 0);
+    avancar(2);
+  };
+
+  const escolher = (opcao: string) => {
+    if (passo === 3) salvar(ASSINATURAS, opcao === OUTRA_ASSINATURA ? undefined : opcao);
+    else if (opcao === ASSINATURAS) avancar(3);
+    else salvar(opcao);
   };
 
   const aoTeclar = useEffectEvent((e: KeyboardEvent) => {
@@ -110,7 +131,7 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => aoTeclar(e);
-    const historico = (e: PopStateEvent) => setPasso((e.state as { kiwiPasso?: number } | null)?.kiwiPasso === 2 ? 2 : 1);
+    const historico = (e: PopStateEvent) => setPasso((e.state as { kiwiPasso?: 2 | 3 } | null)?.kiwiPasso ?? 1);
     window.addEventListener("keydown", tecla);
     window.addEventListener("popstate", historico);
     return () => {
@@ -119,18 +140,17 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
     };
   }, []);
 
-  const redondo = "grid size-11 place-items-center rounded-full bg-white/[0.09] hover:bg-white/[0.16]";
   const alerta = erro && (
     <p role="alert" className="mb-2 text-center text-sm text-down">
       {erro}
     </p>
   );
 
-  if (passo === 2)
+  if (passo !== 1)
     return (
       <div className="mx-auto max-w-lg pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        <DegradeConta conta="a" />
-        <button onClick={() => router.back()} className={redondo} aria-label="Voltar para o valor">
+        <FundoPreto />
+        <button onClick={() => router.back()} className={botaoVidro} aria-label={passo === 3 ? "Voltar para as categorias" : "Voltar para o valor"}>
           <ChevronLeft size={20} />
         </button>
         <div className="pt-1 pb-6 text-center">
@@ -151,27 +171,27 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
               maxLength={80}
               autoComplete="off"
               enterKeyHint="done"
-              placeholder="Escreva e depois toque na categoria"
+              placeholder="Escreva e depois toque numa opção"
               onChange={(e) => setNota(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
               className="mt-3 min-h-12 w-full rounded-full bg-white/[0.09] px-4 text-center text-base outline-none placeholder:text-muted focus:outline-2 focus:outline-kiwi"
             />
           )}
         </div>
-        <h1 className="mb-4 text-xl font-semibold">{perguntas[tipo]}</h1>
+        <h1 className="mb-4 text-xl font-semibold">{passo === 3 ? "Qual assinatura?" : perguntas[tipo]}</h1>
         {alerta}
         <div className="space-y-5">
-          <BotoesCategoria secoes={secoesPorTipo[tipo]} onEscolher={salvar} />
+          <BotoesCategoria secoes={passo === 3 ? secoesAssinaturas : secoesPorTipo[tipo]} onEscolher={escolher} />
         </div>
       </div>
     );
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-1.25rem-env(safe-area-inset-top))] max-w-lg flex-col pb-[calc(1rem+env(safe-area-inset-bottom))] lg:min-h-[44rem]">
-      <DegradeConta conta="a" />
+      <FundoPreto />
       <div className="flex items-center justify-between">
         <h1 className="text-[17px] font-semibold">{titulos[tipo]}</h1>
-        <button onClick={() => voltar(1)} className={redondo} aria-label="Fechar">
+        <button onClick={() => voltar(1)} className={botaoVidro} aria-label="Fechar">
           <X size={20} />
         </button>
       </div>
@@ -179,20 +199,20 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
       <div className="grid flex-1 place-items-center py-4">
         <p role="status" aria-label="Valor" className="text-6xl font-semibold tracking-tight whitespace-nowrap tabular-nums">
           <span className={cx(valor ? corTipo[tipo] : "text-ink/40")}>{comPontos(valor) || "0"}</span>
-          <span aria-hidden className="mx-0.5 inline-block h-[0.8em] w-0.5 animate-pulse bg-kiwi align-[-0.05em]" />
+          <span aria-hidden className="mx-0.5 inline-block h-[0.8em] w-0.5 animate-pulse bg-white align-[-0.05em]" />
           <span className={cx("text-3xl", valor ? corTipo[tipo] : "text-ink", "opacity-70")}> €</span>
         </p>
       </div>
 
       <div className="space-y-2.5">
         {transf && <Rotulo>Sai de</Rotulo>}
-        <Segmentos rotulo={transf ? "Sai de" : "Conta"} valor={conta} opcoes={opcoesConta} onChange={setConta} />
+        <Segmentos vidro rotulo={transf ? "Sai de" : "Conta"} valor={conta} opcoes={opcoesConta} onChange={setConta} />
         {transf && (
           <>
             <p className="flex items-center gap-1.5 text-sm text-muted">
               <ArrowDown size={15} aria-hidden /> Vai para
             </p>
-            <Segmentos rotulo="Vai para" valor={destinoFinal} opcoes={destinos} onChange={setDestino} />
+            <Segmentos vidro rotulo="Vai para" valor={destinoFinal} opcoes={destinos} onChange={setDestino} />
           </>
         )}
         <EscolherDia data={data} onChange={setData} />

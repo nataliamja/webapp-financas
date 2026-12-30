@@ -18,6 +18,7 @@ import {
   Repeat,
   ShoppingBag,
   ShoppingCart,
+  Store,
   Tag,
   Ticket,
   TrendingUp,
@@ -49,13 +50,15 @@ const icones: Record<string, LucideIcon> = {
   Luz: Lightbulb,
   Calefação: Flame,
   Internet: Wifi,
+  Assinaturas: Repeat,
+  Outra: Repeat,
   Lazer: Ticket,
+  Chino: Store,
   // Categorias antigas: seguem aqui para os lançamentos já anotados com elas.
   Moradia: Home,
   Alimentação: ShoppingCart,
   Transporte: Bus,
   Saúde: HeartPulse,
-  Assinaturas: Repeat,
   "Restaurantes e lazer": Utensils,
   Viagens: Plane,
   "Compras pessoais": ShoppingBag,
@@ -82,12 +85,14 @@ const coresCategoria: Record<string, string> = {
   Luz: "#c9a216",
   Calefação: "#e0532f",
   Internet: "#5b6cfa",
+  Assinaturas: "#8b6cf0",
+  Outra: "#8b6cf0",
   Lazer: "#d6549f",
+  Chino: "#14a38b",
   Moradia: "#e2795b",
   Alimentação: "#5b7cfa",
   Transporte: "#22a6b8",
   Saúde: "#e5507a",
-  Assinaturas: "#8b6cf0",
   "Restaurantes e lazer": "#e39a2d",
   Viagens: "#2f9be0",
   "Compras pessoais": "#b35be0",
@@ -98,13 +103,27 @@ const coresCategoria: Record<string, string> = {
   Investimentos: "#7fa62a",
 };
 
+/** Provisório: a inicial na cor de cada marca, até chegarem os SVGs das logos. */
+const coresAssinatura: Record<string, string> = {
+  Spotify: "#1a9e49",
+  Amazon: "#d9821a",
+  Iberia: "#c8102e",
+  "Revolut Pro": "#3f5bf0",
+};
+
 export function BolinhaCategoria({ categoria, size = 42 }: { categoria: string; size?: number }) {
   return (
     <span
       className="grid shrink-0 place-items-center rounded-full text-white"
-      style={{ width: size, height: size, background: coresCategoria[categoria] ?? "#6f6f7d" }}
+      style={{ width: size, height: size, background: coresAssinatura[categoria] ?? coresCategoria[categoria] ?? "#6f6f7d" }}
     >
-      <IconeCategoria categoria={categoria} size={size * 0.48} />
+      {coresAssinatura[categoria] ? (
+        <span aria-hidden className="font-semibold" style={{ fontSize: size * 0.45 }}>
+          {categoria[0]}
+        </span>
+      ) : (
+        <IconeCategoria categoria={categoria} size={size * 0.48} />
+      )}
     </span>
   );
 }
@@ -118,7 +137,7 @@ const tonsConta: Record<Exclude<FiltroConta, "a">, Tons> = {
   b: ["#7a4be8", "#c04a9c"],
 };
 
-/** Ao anotar, o fundo é sempre o mesmo e a cor do valor diz o tipo. */
+/** Ao anotar, o fundo é sempre preto e a cor do valor diz o tipo. */
 export const corTipo: Record<TipoLancamento, string> = {
   gasto: "text-down",
   entrada: "text-up",
@@ -140,6 +159,9 @@ export const DegradesConta = ({ conta }: { conta: FiltroConta }) =>
 
 export const DegradeConta = ({ conta }: { conta: FiltroConta }) =>
   conta === "a" ? <div aria-hidden className="degrade-aco" /> : <Degrade tons={tonsConta[conta]} />;
+
+/** Fundo das telas de anotar e editar: preto liso, cobrindo também o brilho do topo do app. */
+export const FundoPreto = () => <div aria-hidden className="pointer-events-none absolute inset-0 -z-1 bg-black" />;
 
 /** Valor com os centavos menores, para o olho ir direto no número. */
 export function ValorGrande({ centavos, className }: { centavos: number; className?: string }) {
@@ -186,8 +208,23 @@ export function Barrinhas({ itens, cor }: { itens: { rotulo: string; centavos: n
   );
 }
 
-export function Passador({ titulo, anterior, proximo, onPasso }: { titulo: string; anterior: string; proximo: string; onPasso: (n: number) => void }) {
-  const botao = "grid size-11 place-items-center rounded-full bg-white/[0.09] text-ink hover:bg-white/[0.16]";
+/** Botão redondo de vidro: fechar, voltar e as setas do Histórico. */
+export const botaoVidro = "vidro-camada vidro-botao grid size-11 place-items-center text-ink transition-[filter] hover:brightness-125";
+
+export function Passador({
+  titulo,
+  anterior,
+  proximo,
+  onPasso,
+  vidro,
+}: {
+  titulo: string;
+  anterior: string;
+  proximo: string;
+  onPasso: (n: number) => void;
+  vidro?: boolean;
+}) {
+  const botao = vidro ? botaoVidro : "grid size-11 place-items-center rounded-full bg-white/[0.09] text-ink hover:bg-white/[0.16]";
   return (
     <div className="mb-4 flex items-center justify-between">
       <button onClick={() => onPasso(-1)} className={botao} aria-label={anterior}>
@@ -207,14 +244,21 @@ export function Segmentos<T extends string>({
   valor,
   opcoes,
   onChange,
+  vidro,
 }: {
   rotulo: string;
   valor: T;
   opcoes: { v: T; l: string }[];
   onChange: (v: T) => void;
+  /** Efeito de vidro, usado no Histórico e nas telas de anotar e editar. */
+  vidro?: boolean;
 }) {
   return (
-    <div role="group" aria-label={rotulo} className="flex rounded-full bg-white/[0.09] p-1">
+    <div
+      role="group"
+      aria-label={rotulo}
+      className={cx("flex rounded-full p-1", vidro ? "vidro-camada [corner-shape:round]" : "bg-white/[0.09]")}
+    >
       {opcoes.map((o) => (
         <button
           key={o.v}
@@ -223,7 +267,7 @@ export function Segmentos<T extends string>({
           onClick={() => onChange(o.v)}
           className={cx(
             "min-h-11 min-w-0 flex-1 truncate rounded-full px-1.5 text-sm transition-colors",
-            valor === o.v ? "bg-white/20 font-semibold text-ink" : "text-ink/70 hover:text-ink",
+            valor === o.v ? cx("font-semibold text-ink", vidro ? "vidro-camada vidro-botao" : "bg-white/20") : "text-ink/70 hover:text-ink",
           )}
         >
           {o.l}
@@ -235,8 +279,8 @@ export function Segmentos<T extends string>({
 
 export const opcoesFiltro: FiltroConta[] = ["casal", "a", "b", "tudo"];
 
-export function FiltroContas({ valor, onChange }: { valor: FiltroConta; onChange: (c: FiltroConta) => void }) {
-  return <Segmentos rotulo="Conta" valor={valor} onChange={onChange} opcoes={opcoesFiltro.map((v) => ({ v, l: nomeConta(v) }))} />;
+export function FiltroContas({ valor, onChange, vidro }: { valor: FiltroConta; onChange: (c: FiltroConta) => void; vidro?: boolean }) {
+  return <Segmentos vidro={vidro} rotulo="Conta" valor={valor} onChange={onChange} opcoes={opcoesFiltro.map((v) => ({ v, l: nomeConta(v) }))} />;
 }
 
 export function Rotulo({ children }: { children: ReactNode }) {

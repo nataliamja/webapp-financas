@@ -38,13 +38,22 @@ export type SecaoCategorias = { titulo: string; categorias: readonly string[] };
 /** Opções de cada tipo, por seção. Ícone e cor de cada uma em components/caixa/comuns.tsx. */
 export const secoesPorTipo: Record<TipoLancamento, readonly SecaoCategorias[]> = {
   gasto: [
-    { titulo: "Casa", categorias: ["Comida", "Aluguel", "Água", "Luz", "Calefação", "Internet"] },
-    { titulo: "Extras", categorias: ["Restaurante", "Gasolina", "Compras extras", "Lazer", "Saúde", "Outros"] },
+    { titulo: "Casa", categorias: ["Aluguel", "Comida", "Gasolina", "Água", "Luz", "Calefação", "Internet", "Assinaturas"] },
+    { titulo: "Extras", categorias: ["Restaurante", "Lazer", "Chino", "Compras extras", "Saúde", "Outros"] },
   ],
   entrada: [{ titulo: "Categoria", categorias: ["Salário", "Renda extra", "Reembolso", "Outros"] }],
   poupanca: [{ titulo: "Categoria", categorias: ["Reserva de emergência", "Investimentos", "Viagens", "Outros"] }],
   transferencia: [],
 };
+
+/** Esta categoria tem um passo a mais, para dizer qual. */
+export const ASSINATURAS = "Assinaturas";
+export const OUTRA_ASSINATURA = "Outra";
+
+/** O nome escolhido vai na descrição; a categoria continua sendo Assinaturas, para somar junto nas métricas. */
+export const secoesAssinaturas: readonly SecaoCategorias[] = [
+  { titulo: ASSINATURAS, categorias: ["Spotify", "Amazon", "Iberia", "Revolut Pro", OUTRA_ASSINATURA] },
+];
 
 /* ───────────────────────── Datas ───────────────────────── */
 

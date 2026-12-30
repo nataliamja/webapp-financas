@@ -7,7 +7,7 @@ import { cx } from "@/components/ui";
 import { contasCaixa, daConta, diaLocal, lerCentavos, mesDe, secoesPorTipo, textoCentavos, type Lancamento, type TipoLancamento } from "@/lib/caixa";
 import { apagarLancamento, filtrar, salvarLancamento, useFiltro } from "@/lib/caixa-store";
 import { pessoas, type Dono, type PessoaId } from "@/lib/data";
-import { BotoesCategoria, ComCaixa, DegradeConta, EscolherDia, Rotulo, Segmentos, corTipo, nomeConta } from "./comuns";
+import { BotoesCategoria, ComCaixa, EscolherDia, FundoPreto, Rotulo, Segmentos, botaoVidro, corTipo, nomeConta } from "./comuns";
 import { NovoLancamento } from "./novo-lancamento";
 import { SEM_SALVAR, useVoltar } from "./voltar";
 
@@ -79,15 +79,16 @@ function Editar({ original }: { original: Lancamento }) {
 
   return (
     <form onSubmit={salvar} noValidate className="mx-auto max-w-lg">
-      <DegradeConta conta="a" />
+      <FundoPreto />
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-[17px] font-semibold">Editar lançamento</h1>
-        <button type="button" onClick={() => voltar(1)} className="grid size-11 place-items-center rounded-full bg-white/[0.09] hover:bg-white/[0.16]" aria-label="Fechar">
+        <button type="button" onClick={() => voltar(1)} className={botaoVidro} aria-label="Fechar">
           <X size={20} />
         </button>
       </div>
 
       <Segmentos
+        vidro
         rotulo="Tipo"
         valor={tipo}
         opcoes={tipos}
@@ -111,7 +112,7 @@ function Editar({ original }: { original: Lancamento }) {
             setErro("");
           }}
           className={cx("max-w-[80%] bg-transparent text-center text-6xl font-semibold tracking-tight tabular-nums outline-none placeholder:text-ink/40", corTipo[tipo])}
-          style={{ width: `${larguraValor(valor || "0,00")}ch`, caretColor: "var(--color-kiwi)" }}
+          style={{ width: `${larguraValor(valor || "0,00")}ch`, caretColor: "white" }}
         />
         <span className={cx("text-3xl font-semibold opacity-70", valor ? corTipo[tipo] : "text-ink")}>€</span>
       </label>
@@ -119,12 +120,12 @@ function Editar({ original }: { original: Lancamento }) {
       <div className="space-y-5">
         <div>
           <Rotulo>{transf ? "Sai de" : "Conta"}</Rotulo>
-          <Segmentos rotulo={transf ? "Sai de" : "Conta"} valor={conta} opcoes={opcoesConta} onChange={setConta} />
+          <Segmentos vidro rotulo={transf ? "Sai de" : "Conta"} valor={conta} opcoes={opcoesConta} onChange={setConta} />
           {transf && (
             <>
               <ArrowDown size={18} className="mx-auto my-2 text-muted" aria-hidden />
               <Rotulo>Vai para</Rotulo>
-              <Segmentos rotulo="Vai para" valor={destinoFinal} opcoes={destinos} onChange={setDestino} />
+              <Segmentos vidro rotulo="Vai para" valor={destinoFinal} opcoes={destinos} onChange={setDestino} />
             </>
           )}
         </div>
@@ -132,7 +133,7 @@ function Editar({ original }: { original: Lancamento }) {
         {(transf || conta === "casal") && (
           <div>
             <Rotulo>Quem fez</Rotulo>
-            <Segmentos rotulo="Quem fez" valor={pessoa} opcoes={(["a", "b"] as const).map((v) => ({ v, l: pessoas[v].nome }))} onChange={setPessoa} />
+            <Segmentos vidro rotulo="Quem fez" valor={pessoa} opcoes={(["a", "b"] as const).map((v) => ({ v, l: pessoas[v].nome }))} onChange={setPessoa} />
           </div>
         )}
 
@@ -175,7 +176,7 @@ function Editar({ original }: { original: Lancamento }) {
         </button>
       </div>
 
-      <div className="sticky bottom-0 -mx-4 mt-5 bg-linear-to-t from-bg from-70% to-transparent px-4 pt-8 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-0 -mx-4 mt-5 bg-linear-to-t from-black from-70% to-transparent px-4 pt-8 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         {erro && (
           <p role="alert" className="mb-2 text-center text-sm text-down">
             {erro}

@@ -67,6 +67,40 @@ body {
     0 12px 32px rgb(0 0 0 / 0.45);
 }
 
+/* vidro em camadas: botões de ação e lista da tela inicial do caixa, e controles do Histórico e das telas de anotar e editar */
+@layer components {
+  .vidro-camada {
+    position: relative;
+    border-radius: 1.75rem;
+    corner-shape: squircle;
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.05));
+    backdrop-filter: blur(24px) saturate(150%);
+    box-shadow: 0 16px 36px -12px rgb(0 0 0 / 0.6);
+  }
+  /* mais perto de quem olha: mais claro */
+  .vidro-botao {
+    border-radius: 9999px;
+    corner-shape: round;
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.08));
+    box-shadow: 0 8px 18px -4px rgb(0 0 0 / 0.5);
+  }
+  /* fio de luz na borda: forte onde a luz bate, some no meio e volta fraco do outro lado */
+  .vidro-camada::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 1px;
+    border-radius: inherit;
+    corner-shape: inherit;
+    pointer-events: none;
+    background: linear-gradient(155deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.08) 35%, rgb(255 255 255 / 0.05) 65%, rgb(255 255 255 / 0.24));
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+}
+
 /* degradê do topo; cada tela define --tom-1 e --tom-2 */
 .degrade {
   position: absolute;
