@@ -18,7 +18,7 @@ import {
 } from "@/lib/caixa";
 import { avisarSalvo, filtrar, salvarLancamento, useFiltro, type DadosCaixa } from "@/lib/caixa-store";
 import type { Dono, PessoaId } from "@/lib/data";
-import { BotoesCategoria, EscolherDia, FundoPreto, Rotulo, Segmentos, ValorGrande, botaoVidro, euros, corTipo, nomeConta } from "./comuns";
+import { BotoesCategoria, DiaDoValor, FundoPreto, Rotulo, Segmentos, ValorGrande, botaoVidro, euros, corTipo, nomeConta } from "./comuns";
 import { nomeDia } from "./linha";
 import { FotoConta } from "./perfil-foto";
 import { SEM_SALVAR, useVoltar } from "./voltar";
@@ -197,11 +197,14 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
       </div>
 
       <div className="grid flex-1 place-items-center py-4">
-        <p role="status" aria-label="Valor" className="text-6xl font-semibold tracking-tight whitespace-nowrap tabular-nums">
-          <span className={cx(valor ? corTipo[tipo] : "text-ink/40")}>{comPontos(valor) || "0"}</span>
-          <span aria-hidden className="mx-0.5 inline-block h-[0.8em] w-0.5 animate-pulse bg-white align-[-0.05em]" />
-          <span className={cx("text-3xl", valor ? corTipo[tipo] : "text-ink", "opacity-70")}> €</span>
-        </p>
+        <div className="text-center">
+          <p role="status" aria-label="Valor" className="font-arredondada text-6xl font-semibold tracking-tight whitespace-nowrap tabular-nums">
+            <span className={cx(valor ? corTipo[tipo] : "text-ink/40")}>{comPontos(valor) || "0"}</span>
+            <span aria-hidden className="mx-0.5 inline-block h-[0.8em] w-0.5 animate-pulse bg-white align-[-0.05em]" />
+            <span className={cx("text-3xl", valor ? corTipo[tipo] : "text-ink", "opacity-70")}> €</span>
+          </p>
+          <DiaDoValor data={data} onChange={setData} />
+        </div>
       </div>
 
       <div className="space-y-2.5">
@@ -215,7 +218,6 @@ export function NovoLancamento({ dados, quem, tipo }: { dados: DadosCaixa; quem:
             <Segmentos vidro rotulo="Vai para" valor={destinoFinal} opcoes={destinos} onChange={setDestino} />
           </>
         )}
-        <EscolherDia data={data} onChange={setData} />
       </div>
 
       <div role="group" aria-label="Teclado" data-teclado className="mt-3 grid grid-cols-3">

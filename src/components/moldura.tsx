@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-const telasCaixa = ["/", "/novo", "/historico", "/metricas", "/ajustes"];
+const telasCaixa = ["/", "/novo", "/calendario", "/historico", "/metricas", "/ajustes"];
 
 /** Topo das telas de análise. No caixa ele some, para os números de exemplo não se misturarem com os reais. */
 export function TopoAnalise({ children }: { children: ReactNode }) {

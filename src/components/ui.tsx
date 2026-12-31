@@ -147,7 +147,7 @@ export function OrigemTag({ origem }: { origem: Origem }) {
   );
 }
 
-export function Ring({ value, size = 120, stroke = 10, label }: { value: number; size?: number; stroke?: number; label?: ReactNode }) {
+export function Ring({ value, size = 120, stroke = 10, label, color }: { value: number; size?: number; stroke?: number; label?: ReactNode; color?: string }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
@@ -158,12 +158,13 @@ export function Ring({ value, size = 120, stroke = 10, label }: { value: number;
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke="url(#ring-grad)"
+          stroke={color ?? "url(#ring-grad)"}
           strokeWidth={stroke}
-          strokeLinecap="round"
+          // Sem isto, a ponta redonda deixaria um ponto aceso no 0%.
+          strokeLinecap={value > 0 ? "round" : "butt"}
           fill="none"
           strokeDasharray={c}
-          strokeDashoffset={c * (1 - value / 100)}
+          strokeDashoffset={c * (1 - Math.min(100, Math.max(0, value)) / 100)}
         />
         <defs>
           <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">

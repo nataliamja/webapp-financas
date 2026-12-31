@@ -111,7 +111,7 @@ function Editar({ original }: { original: Lancamento }) {
             setValor(e.target.value);
             setErro("");
           }}
-          className={cx("max-w-[80%] bg-transparent text-center text-6xl font-semibold tracking-tight tabular-nums outline-none placeholder:text-ink/40", corTipo[tipo])}
+          className={cx("max-w-[80%] bg-transparent text-center font-arredondada text-6xl font-semibold tracking-tight tabular-nums outline-none placeholder:text-ink/40", corTipo[tipo])}
           style={{ width: `${larguraValor(valor || "0,00")}ch`, caretColor: "white" }}
         />
         <span className={cx("text-3xl font-semibold opacity-70", valor ? corTipo[tipo] : "text-ink")}>€</span>

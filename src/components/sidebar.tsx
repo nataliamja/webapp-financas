@@ -9,12 +9,12 @@ import {
   BookOpen,
   Brain,
   CalendarCheck,
+  CalendarDays,
   ChartPie,
   ChevronLeft,
   ClipboardList,
   CreditCard,
   Flag,
-  History,
   Hourglass,
   Landmark,
   LayoutGrid,
@@ -40,7 +40,7 @@ export const nav: { section: string; items: NavItem[] }[] = [
     items: [
       { href: "/", label: "Caixa", icon: BookOpen },
       { href: "/novo", label: "Novo gasto", icon: Plus },
-      { href: "/historico", label: "Histórico", icon: History },
+      { href: "/calendario", label: "Calendário", icon: CalendarDays },
       { href: "/metricas", label: "Métricas", icon: ChartPie },
       { href: "/ajustes", label: "Ajustes do caixa", icon: Settings },
     ],
@@ -195,7 +195,7 @@ export function Sidebar() {
 
 const abas: NavItem[] = [
   { href: "/", label: "Caixa", icon: BookOpen },
-  { href: "/historico", label: "Histórico", icon: History },
+  { href: "/calendario", label: "Calendário", icon: CalendarDays },
   { href: "/metricas", label: "Métricas", icon: ChartPie },
 ];
 
