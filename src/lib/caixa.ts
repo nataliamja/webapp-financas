@@ -38,7 +38,7 @@ export type SecaoCategorias = { titulo: string; categorias: readonly string[] };
 /** Opções de cada tipo, por seção. Ícone e cor de cada uma em components/caixa/comuns.tsx. */
 export const secoesPorTipo: Record<TipoLancamento, readonly SecaoCategorias[]> = {
   gasto: [
-    { titulo: "Casa", categorias: ["Aluguel", "Comida", "Gasolina", "Água", "Luz", "Calefação", "Internet", "Assinaturas"] },
+    { titulo: "Casa", categorias: ["Aluguel", "Comida", "Gasolina", "Água", "Luz", "Calefação", "Internet", "Condomínio", "Seguro apto", "Assinaturas"] },
     { titulo: "Extras", categorias: ["Restaurante", "Lazer", "Chino", "Compras extras", "Saúde", "Outros"] },
   ],
   entrada: [{ titulo: "Categoria", categorias: ["Salário", "Renda extra", "Reembolso", "Outros"] }],
@@ -70,6 +70,8 @@ export const metasGasto: Readonly<Record<string, MetaGasto>> = {
   Luz: { centavos: 6000, por: "mes" },
   Calefação: { centavos: 8000, por: "mes" },
   Internet: { centavos: 3200, por: "mes" },
+  Condomínio: { centavos: 7569, por: "mes" },
+  "Seguro apto": { centavos: 7023, por: "mes" },
   Assinaturas: { centavos: 2000, por: "mes" },
 };
 
