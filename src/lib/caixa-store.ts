@@ -7,6 +7,7 @@
  */
 import { useSyncExternalStore } from "react";
 import type { FiltroConta, Lancamento } from "./caixa";
+import { useConta } from "./conta-store";
 import type { Dono, PessoaId } from "./data";
 
 export type DadosCaixa = {
@@ -133,6 +134,7 @@ export function esquecerCaixa() {
   } catch {}
   cache = null;
   avisar();
+  filtrar(filtroInicial); // a próxima pessoa a entrar começa na conta dela
 }
 
 /* ───────────────────────── Fila de envio ───────────────────────── */
@@ -232,24 +234,35 @@ export function importar(texto: string): { ok: true; novos: number } | { ok: fal
 
 export type Filtro = { conta: FiltroConta; /** null = mês atual */ mes: string | null };
 
-const filtroInicial: Filtro = { conta: "tudo", mes: null };
+/** `conta: null` = ninguém escolheu ainda: vale a da pessoa que está usando. */
+type Escolha = Omit<Filtro, "conta"> & { conta: FiltroConta | null };
+
+const filtroInicial: Escolha = { conta: null, mes: null };
 let filtro = filtroInicial;
 const ouvintesFiltro = new Set<() => void>();
 
-export function filtrar(f: Partial<Filtro>) {
+export function filtrar(f: Partial<Escolha>) {
   filtro = { ...filtro, ...f };
   ouvintesFiltro.forEach((x) => x());
 }
 
-export const useFiltro = () =>
-  useSyncExternalStore(
-    (f) => {
-      ouvintesFiltro.add(f);
-      return () => ouvintesFiltro.delete(f);
-    },
+const assinarFiltro = (f: () => void) => {
+  ouvintesFiltro.add(f);
+  return () => {
+    ouvintesFiltro.delete(f);
+  };
+};
+
+export function useFiltro(): Filtro {
+  const f = useSyncExternalStore(
+    assinarFiltro,
     () => filtro,
     () => filtroInicial,
   );
+  const acesso = useConta();
+  const quem = useCaixa()?.quem;
+  return { mes: f.mes, conta: f.conta ?? (acesso.fase === "dentro" ? acesso.pessoa : quem) ?? "tudo" };
+}
 
 /* ───────────────────────── Aviso de salvo, só em memória ───────────────────────── */
 

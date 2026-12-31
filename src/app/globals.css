@@ -102,7 +102,7 @@ body {
   }
 }
 
-/* degradê do topo; cada tela define --tom-1 e --tom-2 */
+/* degradê do topo, suave; cada tela define --tom-1 e --tom-2 */
 .degrade {
   position: absolute;
   inset: 0 0 auto;
@@ -110,8 +110,8 @@ body {
   height: 38rem;
   pointer-events: none;
   background:
-    radial-gradient(80% 60% at 15% 0%, color-mix(in srgb, var(--tom-1) 70%, transparent), transparent 75%),
-    radial-gradient(80% 65% at 95% 5%, color-mix(in srgb, var(--tom-2) 60%, transparent), transparent 75%);
+    radial-gradient(90% 65% at 15% 0%, color-mix(in srgb, var(--tom-1) 38%, transparent), color-mix(in srgb, var(--tom-1) 14%, transparent) 45%, transparent 85%),
+    radial-gradient(90% 70% at 95% 5%, color-mix(in srgb, var(--tom-2) 32%, transparent), color-mix(in srgb, var(--tom-2) 12%, transparent) 45%, transparent 85%);
   mask-image: linear-gradient(#000 20%, transparent);
 }
 
@@ -142,7 +142,7 @@ input[type="range"] {
   accent-color: var(--color-kiwi);
 }
 
-/* o que desliza para o lado com paradas: as contas no topo e as linhas com o botão de apagar */
+/* linhas que deslizam para o lado e mostram o botão de apagar */
 .deslizar {
   display: flex;
   overflow: auto hidden;
