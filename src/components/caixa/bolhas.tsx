@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { filtrar } from "@/lib/caixa-store";
+import type { Dono } from "@/lib/data";
 import { IconeCategoria, corCategoria, euros, historicoDe } from "./comuns";
 import { Numero } from "./numero";
 
@@ -64,7 +66,7 @@ function encaixar(categorias: { categoria: string; centavos: number }[]): { bolh
 }
 
 /** Quanto foi para cada categoria no mês, pelo tamanho. Tocar abre os lançamentos dela. `categorias` vem da maior para a menor. */
-export function Bolhas({ categorias }: { categorias: { categoria: string; centavos: number }[] }) {
+export function Bolhas({ conta, categorias }: { conta: Dono; categorias: { categoria: string; centavos: number }[] }) {
   if (categorias.length === 0) return null;
   const { bolhas, altura } = encaixar(categorias);
   return (
@@ -77,6 +79,8 @@ export function Bolhas({ categorias }: { categorias: { categoria: string; centav
         >
           <Link
             href={historicoDe(b.categoria)}
+            // Nas métricas pode estar em "Tudo": abre com a mesma conta do calendário.
+            onClick={() => filtrar({ conta })}
             draggable={false}
             title={`${b.categoria}: ${euros(b.centavos)}`}
             aria-label={`${b.categoria}: ${euros(b.centavos)}`}

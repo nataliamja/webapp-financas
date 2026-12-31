@@ -19,7 +19,7 @@ export type Lancamento = {
   centavos: number;
   categoria: string;
   descricao: string;
-  /** De qual conta é: "casal" (conta geral, compartilhado) ou individual de alguém. */
+  /** De qual conta é: "casal" (conta da casa, compartilhado) ou individual de alguém. Em `poupanca`, para quem foi: o dinheiro sai sempre da Casa (veja `movimento`). */
   conta: Dono;
   /** Só em transferências: conta que recebe. */
   contaDestino?: Dono;
@@ -35,15 +35,42 @@ export const contasCaixa: Dono[] = ["casal", "a", "b"];
 
 export type SecaoCategorias = { titulo: string; categorias: readonly string[] };
 
+/** Na tela são três colunas: cada linha aqui é uma linha lá. */
+// prettier-ignore
+const gastosDaCasa: readonly string[] = [
+  "Aluguel", "Água", "Mercado",
+  "Condomínio", "Luz", "Gasolina",
+  "Seguro apto", "Calefação", "Lazer",
+  "Assinaturas", "Internet", "Chino",
+  // Nome diferente do "Outros" pessoal: é pela categoria que se sabe a conta. Sozinha na linha, ocupa as três colunas.
+  "Outros da casa",
+];
+const SALARIO = "Salário";
+/**
+ * De que conta é, pela categoria: os gastos da casa e o salário são da Casa, e gasto pessoal é de quem anotou,
+ * não importa a conta que estava aberta. null = a categoria não decide.
+ */
+export function contaDaCategoria(tipo: TipoLancamento, categoria: string, quem: PessoaId): Dono | null {
+  if (tipo === "gasto") return gastosDaCasa.includes(categoria) ? "casal" : quem;
+  return tipo === "entrada" && categoria === SALARIO ? "casal" : null;
+}
+
 /** Opções de cada tipo, por seção. Ícone e cor de cada uma em components/caixa/comuns.tsx. */
 export const secoesPorTipo: Record<TipoLancamento, readonly SecaoCategorias[]> = {
   gasto: [
-    { titulo: "Casa", categorias: ["Aluguel", "Comida", "Gasolina", "Água", "Luz", "Calefação", "Internet", "Condomínio", "Seguro apto", "Assinaturas"] },
-    { titulo: "Extras", categorias: ["Restaurante", "Lazer", "Chino", "Compras extras", "Saúde", "Outros"] },
+    { titulo: "Casa", categorias: gastosDaCasa },
+    { titulo: "Gasto pessoal", categorias: ["Restaurante", "Compras extras", "Saúde", "Outros"] },
   ],
-  entrada: [{ titulo: "Categoria", categorias: ["Salário", "Renda extra", "Reembolso", "Outros"] }],
-  poupanca: [{ titulo: "Categoria", categorias: ["Reserva de emergência", "Investimentos", "Viagens", "Outros"] }],
+  entrada: [{ titulo: "Categoria", categorias: [SALARIO, "Empresa", "Renda extra", "Outros"] }],
+  poupanca: [{ titulo: "Categoria", categorias: ["Viagens", "Poupança"] }],
   transferencia: [],
+};
+
+/** Categorias que mudaram de nome: o que foi anotado com o antigo (no aparelho, no banco ou num backup) é lido com o novo. */
+const renomeadas = new Map([["Comida", "Mercado"]]);
+export const comNomeAtual = (l: Lancamento): Lancamento => {
+  const nome = l.tipo === "gasto" ? renomeadas.get(l.categoria) : undefined;
+  return nome ? { ...l, categoria: nome } : l;
 };
 
 /** Esta categoria tem um passo a mais, para dizer qual. */
@@ -63,7 +90,7 @@ export type MetaGasto = { centavos: number; por: "mes" | "ano" };
  */
 export const metasGasto: Readonly<Record<string, MetaGasto>> = {
   Aluguel: { centavos: 95000, por: "mes" },
-  Comida: { centavos: 45000, por: "mes" },
+  Mercado: { centavos: 45000, por: "mes" },
   Gasolina: { centavos: 15000, por: "mes" },
   // Vem uma conta por semestre.
   Água: { centavos: 10000, por: "ano" },
@@ -73,6 +100,7 @@ export const metasGasto: Readonly<Record<string, MetaGasto>> = {
   Condomínio: { centavos: 7569, por: "mes" },
   "Seguro apto": { centavos: 7023, por: "mes" },
   Assinaturas: { centavos: 2000, por: "mes" },
+  Lazer: { centavos: 15000, por: "mes" },
 };
 
 /* ───────────────────────── Datas ───────────────────────── */
@@ -115,7 +143,20 @@ export const textoCentavos = (c: number) => (c / 100).toFixed(2).replace(".", ",
 
 /* ───────────────────────── Contas do mês ───────────────────────── */
 
-export const daConta = (l: Lancamento, conta: FiltroConta) => conta === "tudo" || l.conta === conta || l.contaDestino === conta;
+/**
+ * Dinheiro que passa de uma conta para outra: transferências e o que a Casa manda para alguém em Guardar,
+ * que entra no saldo da pessoa para ela gastar. Guardar para a própria Casa não é movimento: fica separado.
+ */
+export function movimento(l: Lancamento): { de: Dono; para: Dono } | null {
+  if (l.tipo === "transferencia") return { de: l.conta, para: l.contaDestino! };
+  if (l.tipo === "poupanca" && l.conta !== "casal") return { de: "casal", para: l.conta };
+  return null;
+}
+
+export function daConta(l: Lancamento, conta: FiltroConta) {
+  const mov = movimento(l);
+  return conta === "tudo" || (mov ? mov.de === conta || mov.para === conta : l.conta === conta);
+}
 
 /** Mais recente primeiro; no mesmo dia, o último lançado primeiro. */
 export const ordenar = (ls: Lancamento[]) =>
@@ -130,10 +171,11 @@ export type Resumo = { entrou: number; gastou: number; guardado: number; transfe
 export function resumir(ls: Lancamento[], conta: FiltroConta): Resumo {
   const r = { entrou: 0, gastou: 0, guardado: 0, transferido: 0 };
   for (const l of ls) {
-    if (l.tipo === "transferencia") {
+    const mov = movimento(l);
+    if (mov) {
       if (conta === "tudo") continue;
-      if (l.contaDestino === conta) r.transferido += l.centavos;
-      if (l.conta === conta) r.transferido -= l.centavos;
+      if (mov.para === conta) r.transferido += l.centavos;
+      if (mov.de === conta) r.transferido -= l.centavos;
       continue;
     }
     if (!daConta(l, conta)) continue;
@@ -144,7 +186,7 @@ export function resumir(ls: Lancamento[], conta: FiltroConta): Resumo {
   return { ...r, sobrou: r.entrou - r.gastou + r.transferido };
 }
 
-/** Dinheiro disponível no fim do mês: saldo inicial + tudo que sobrou − tudo que foi guardado. */
+/** Dinheiro disponível no fim do mês: saldo inicial + tudo que sobrou − tudo que foi guardado. Nas contas individuais, é o saldo da pessoa. */
 export function emCaixa(ls: Lancamento[], conta: FiltroConta, saldos: Record<Dono, number>, mes: string) {
   const r = resumir(ls.filter((l) => mesDe(l.data) <= mes), conta);
   const inicial = conta === "tudo" ? contasCaixa.reduce((s, c) => s + saldos[c], 0) : saldos[conta];

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Ellipsis, Minus, PiggyBank, Plus } from "lucide-react";
 import { cx } from "@/components/ui";
-import { daConta, diaLocal, mesDe, nomeMes, resumir, type FiltroConta, type Lancamento } from "@/lib/caixa";
-import { filtrar, useFiltro, type DadosCaixa } from "@/lib/caixa-store";
-import { ComCaixa, DegradesConta, Transferido, ValorGrande, euros, nomeConta, opcoesFiltro } from "./comuns";
+import { contasCaixa, daConta, diaLocal, emCaixa, mesDe, nomeMes, resumir, type Lancamento } from "@/lib/caixa";
+import { destaques, filtrar, useFiltro, type DadosCaixa, type Destaque } from "@/lib/caixa-store";
+import type { Dono } from "@/lib/data";
+import { ComCaixa, DegradesConta, Transferido, ValorGrande, euros, nomeConta } from "./comuns";
 import { useDeslizar } from "./deslizar";
 import { DicaApagar, Linha } from "./linha";
 import { FotoConta } from "./perfil-foto";
@@ -20,24 +21,37 @@ const acoes = [
   { href: "/novo?tipo=gasto", l: "Gasto", icone: Minus },
 ];
 
+/** Embaixo do número grande ("Saldo em dezembro") e antes dos pequenos. */
+const nomesDestaque: Record<Destaque, { grande: string; pequeno: string }> = {
+  saldo: { grande: "Saldo", pequeno: "Saldo" },
+  entrou: { grande: "Entrou", pequeno: "Entrou" },
+  gastou: { grande: "Gasto", pequeno: "Gastou" },
+};
+
 const RECENTES = 3;
 /** Quanto tempo as bolinhas ficam na tela depois que o topo para de deslizar. */
 const BOLINHAS_MS = 1200;
 
-function Resumo({ lancamentos, conta, mes, atual }: { lancamentos: Lancamento[]; conta: FiltroConta; mes: string; atual: boolean }) {
-  const r = resumir(lancamentos, conta);
+function Resumo({ dados, lancamentos, conta, mes, atual }: { dados: DadosCaixa; lancamentos: Lancamento[]; conta: Dono; mes: string; atual: boolean }) {
+  const r = { ...resumir(lancamentos, conta), saldo: emCaixa(dados.lancamentos, conta, dados.saldosIniciais, mes) };
+  const destaque = dados.destaques[conta];
+  const [um, dois] = destaques.filter((d) => d !== destaque);
+  const pequeno = (d: Destaque) => (
+    <>
+      {nomesDestaque[d].pequeno} <Numero valor={r[d]} formato={euros} />
+    </>
+  );
   return (
     <section aria-label={nomeConta(conta)} aria-hidden={!atual} className="flex w-full shrink-0 flex-col px-4 pt-10 text-center">
       <h1 className="text-lg font-medium">{nomeConta(conta)}</h1>
-      <ValorGrande centavos={r.sobrou} className="mt-1 text-[clamp(3rem,16vw,4.25rem)] leading-none" />
+      <ValorGrande centavos={r[destaque]} className="mt-1 text-[clamp(3rem,16vw,4.25rem)] leading-none" />
       <p className="mt-3 text-[15px]">
-        {r.sobrou < 0 ? "Faltando" : "Sobrando"} em {nomeMes(mes, false)}
+        {nomesDestaque[destaque].grande} em {nomeMes(mes, false)}
       </p>
       <p className="mt-3 text-sm text-ink/75 tabular-nums">
-        Entrou <Numero valor={r.entrou} formato={euros} /> · Gastou <Numero valor={r.gastou} formato={euros} />
+        {pequeno(um)} · {pequeno(dois)}
       </p>
       <Transferido centavos={r.transferido} className="mt-1 text-sm" />
-      {r.guardado > 0 && <p className="mt-1 text-sm text-ink/75 tabular-nums">Guardado <Numero valor={r.guardado} formato={euros} /></p>}
       {/* Espaço das bolinhas, que não deslizam. */}
       <div className="h-22 shrink-0" />
       <nav aria-label="Ações" className="mt-auto grid grid-cols-4">
@@ -55,14 +69,14 @@ function Resumo({ lancamentos, conta, mes, atual }: { lancamentos: Lancamento[];
 }
 
 /** Topo que desliza para o lado: cada parada é uma conta, com saldo e botões, e as bolinhas aparecem por um instante na troca. */
-function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta: FiltroConta; mes: string }) {
+function Contas({ dados, lancamentos, conta, mes }: { dados: DadosCaixa; lancamentos: Lancamento[]; conta: Dono; mes: string }) {
   const [bolinhas, setBolinhas] = useState(false);
   const sumir = useRef<number | undefined>(undefined);
   const { area, trilho, irPara, gestos } = useDeslizar({
-    indice: opcoesFiltro.indexOf(conta),
-    total: opcoesFiltro.length,
+    indice: contasCaixa.indexOf(conta),
+    total: contasCaixa.length,
     onTrocar: (i) => {
-      if (opcoesFiltro[i] !== conta) filtrar({ conta: opcoesFiltro[i] });
+      if (contasCaixa[i] !== conta) filtrar({ conta: contasCaixa[i] });
     },
     onMover: () => {
       setBolinhas(true);
@@ -76,8 +90,8 @@ function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta:
       {/* O navegador cuida só da rolagem para baixo; para o lado é com `useDeslizar`. */}
       <div ref={area} {...gestos} className="-mx-4 touch-pan-y overflow-x-clip pb-6">
         <div ref={trilho} className="flex will-change-transform">
-          {opcoesFiltro.map((c) => (
-            <Resumo key={c} lancamentos={lancamentos} conta={c} mes={mes} atual={c === conta} />
+          {contasCaixa.map((c) => (
+            <Resumo key={c} dados={dados} lancamentos={lancamentos} conta={c} mes={mes} atual={c === conta} />
           ))}
         </div>
       </div>
@@ -90,7 +104,7 @@ function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta:
           !bolinhas && "opacity-0",
         )}
       >
-        {opcoesFiltro.map((c, i) => (
+        {contasCaixa.map((c, i) => (
           <button
             key={c}
             onClick={() => irPara(i)}
@@ -108,7 +122,7 @@ function Contas({ lancamentos, conta, mes }: { lancamentos: Lancamento[]; conta:
 
 /** Só o do dia a dia: quanto sobra, anotar, conferir e apagar. As métricas ficam em /metricas. */
 function Inicio({ dados }: { dados: DadosCaixa }) {
-  const { conta } = useFiltro();
+  const { contaUnica: conta } = useFiltro();
   const mes = mesDe(diaLocal());
   const doMes = dados.lancamentos.filter((l) => mesDe(l.data) === mes);
   // Pela ordem em que foram anotados: o que você acabou de lançar é sempre o primeiro.
@@ -123,7 +137,7 @@ function Inicio({ dados }: { dados: DadosCaixa }) {
       <Link href="/ajustes" aria-label="Ajustes e foto de perfil" className="flex h-11 w-fit items-center">
         <FotoConta conta={conta} size={44} />
       </Link>
-      <Contas lancamentos={doMes} conta={conta} mes={mes} />
+      <Contas dados={dados} lancamentos={doMes} conta={conta} mes={mes} />
 
       <section aria-label="Últimos lançamentos" className="vidro-camada mt-2 overflow-hidden pt-2">
         {recentes.length === 0 ? (

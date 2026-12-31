@@ -50,7 +50,10 @@ function TotalCategoria({ gasto, meta }: { gasto: number; meta?: MetaGasto }) {
 
 function Mes({ dados }: { dados: DadosCaixa }) {
   const categoria = useSearchParams().get("categoria");
-  const { conta, mes: escolhido } = useFiltro();
+  const filtro = useFiltro();
+  const escolhido = filtro.mes;
+  // "Tudo" só faz parte das métricas, de onde se abre uma categoria.
+  const conta = categoria ? filtro.conta : filtro.contaUnica;
   const atual = mesDe(diaLocal());
   const mes = escolhido ?? atual;
   const meta = categoria ? metasGasto[categoria] : undefined;
@@ -75,7 +78,7 @@ function Mes({ dados }: { dados: DadosCaixa }) {
           filtrar({ mes: novo === atual ? null : novo });
         }}
       />
-      <FiltroContas vidro valor={conta} onChange={(c) => filtrar({ conta: c })} />
+      <FiltroContas vidro comTudo={!!categoria} valor={conta} onChange={(c) => filtrar({ conta: c })} />
 
       {categoria ? (
         <TotalCategoria gasto={r.gastou} meta={meta} />

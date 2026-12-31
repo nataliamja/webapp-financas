@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { cx } from "@/components/ui";
-import { diaLocal, type FiltroConta, type Lancamento } from "@/lib/caixa";
+import { diaLocal, movimento, type FiltroConta, type Lancamento } from "@/lib/caixa";
 import { apagarLancamento } from "@/lib/caixa-store";
 import { date } from "@/lib/format";
 import { BolinhaCategoria, euros, nomeConta } from "./comuns";
@@ -19,10 +19,11 @@ export function nomeDia(data: string) {
 /** Tocar edita; arrastar para o lado revela Apagar. */
 export function Linha({ l, conta, comData }: { l: Lancamento; conta: FiltroConta; comData?: boolean }) {
   const transf = l.tipo === "transferencia";
-  // Numa conta só, a transferência entra ou sai; olhando tudo, ela é neutra.
+  const mov = movimento(l);
+  // Numa conta só, o que passa de uma para outra entra ou sai; olhando tudo, é neutro.
   const sinal =
-    l.tipo === "entrada" || (transf && l.contaDestino === conta) ? "+ " : l.tipo === "gasto" || (transf && l.conta === conta) ? "− " : "";
-  const onde = transf ? `${nomeConta(l.conta)} → ${nomeConta(l.contaDestino!)}` : nomeConta(l.conta);
+    l.tipo === "entrada" || mov?.para === conta ? "+ " : l.tipo === "gasto" || mov?.de === conta ? "− " : "";
+  const onde = mov ? `${nomeConta(mov.de)} → ${nomeConta(mov.para)}` : nomeConta(l.conta);
   const titulo = l.descricao || l.categoria;
   const apagar = () => {
     if (!apagarLancamento(l.id)) window.alert("O navegador não deixou apagar neste aparelho.");

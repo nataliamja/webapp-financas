@@ -3,6 +3,7 @@
 import {
   ArrowLeftRight,
   Banknote,
+  Briefcase,
   Building2,
   Bus,
   ChevronLeft,
@@ -32,7 +33,7 @@ import {
 import type { CSSProperties, ReactNode } from "react";
 import { Portao } from "@/components/entrar";
 import { Avatar, Progress, cx } from "@/components/ui";
-import { diaLocal, type FiltroConta, type SecaoCategorias, type TipoLancamento } from "@/lib/caixa";
+import { contasCaixa, diaLocal, type FiltroConta, type SecaoCategorias, type TipoLancamento } from "@/lib/caixa";
 import { definirQuem, useCaixa, type DadosCaixa } from "@/lib/caixa-store";
 import { useSync } from "@/lib/caixa-sync";
 import { pessoas, type Dono } from "@/lib/data";
@@ -41,10 +42,10 @@ import { Numero, useContagem } from "./numero";
 
 export const euros = (centavos: number) => money(centavos / 100);
 
-export const nomeConta = (c: FiltroConta) => (c === "tudo" ? "Tudo" : c === "casal" ? "Geral" : pessoas[c].nome);
+export const nomeConta = (c: FiltroConta) => (c === "tudo" ? "Tudo" : c === "casal" ? "Casa" : pessoas[c].nome);
 
 const icones: Record<string, LucideIcon> = {
-  Comida: ShoppingCart,
+  Mercado: ShoppingCart,
   Restaurante: Utensils,
   Gasolina: Fuel,
   "Compras extras": ShoppingBag,
@@ -68,8 +69,10 @@ const icones: Record<string, LucideIcon> = {
   Viagens: Plane,
   "Compras pessoais": ShoppingBag,
   Salário: Banknote,
+  Empresa: Briefcase,
   "Renda extra": TrendingUp,
   Reembolso: Undo2,
+  Poupança: PiggyBank,
   "Reserva de emergência": PiggyBank,
   Investimentos: TrendingUp,
   Transferência: ArrowLeftRight,
@@ -81,7 +84,7 @@ export function IconeCategoria({ categoria, size = 18 }: { categoria: string; si
 }
 
 const coresCategoria: Record<string, string> = {
-  Comida: "#3f9e4d",
+  Mercado: "#3f9e4d",
   Restaurante: "#e39a2d",
   Gasolina: "#22a6b8",
   "Compras extras": "#b35be0",
@@ -104,8 +107,10 @@ const coresCategoria: Record<string, string> = {
   Viagens: "#2f9be0",
   "Compras pessoais": "#b35be0",
   Salário: "#2fa860",
+  Empresa: "#2fa860",
   "Renda extra": "#2fa860",
   Reembolso: "#2fa860",
+  Poupança: "#7fa62a",
   "Reserva de emergência": "#7fa62a",
   Investimentos: "#7fa62a",
 };
@@ -161,9 +166,9 @@ const Degrade = ({ tons }: { tons: Tons }) => (
   <div aria-hidden className="degrade" style={{ "--tom-1": tons[0], "--tom-2": tons[1] } as CSSProperties} />
 );
 
-/** Os quatro fundos empilhados, trocando com transição suave. */
-export const DegradesConta = ({ conta }: { conta: FiltroConta }) =>
-  opcoesFiltro.map((c) => (
+/** Os fundos das contas empilhados, trocando com transição suave. */
+export const DegradesConta = ({ conta }: { conta: Dono }) =>
+  contasCaixa.map((c) => (
     <div key={c} aria-hidden className={cx("transition-opacity duration-300", c !== conta && "opacity-0")}>
       <DegradeConta conta={c} />
     </div>
@@ -193,7 +198,7 @@ export function Transferido({ centavos, className }: { centavos: number; classNa
   if (centavos === 0) return null;
   return (
     <p className={cx("text-ink/80 tabular-nums", className)}>
-      {centavos > 0 ? "Recebeu" : "Enviou"} <Numero valor={Math.abs(centavos)} formato={euros} /> em transferências
+      {centavos > 0 ? "Recebeu" : "Enviou"} <Numero valor={Math.abs(centavos)} formato={euros} /> {centavos > 0 ? "de" : "para"} outra conta
     </p>
   );
 }
@@ -302,15 +307,19 @@ export function Segmentos<T extends string>({
   );
 }
 
-export const opcoesFiltro: FiltroConta[] = ["casal", "a", "b", "tudo"];
-
-export function FiltroContas({ valor, onChange, vidro }: { valor: FiltroConta; onChange: (c: FiltroConta) => void; vidro?: boolean }) {
-  return <Segmentos vidro={vidro} rotulo="Conta" valor={valor} onChange={onChange} opcoes={opcoesFiltro.map((v) => ({ v, l: nomeConta(v) }))} />;
+/** `comTudo` só nas métricas: no dia a dia, "Tudo" ao lado de "Casa" confunde. */
+export function FiltroContas({ valor, onChange, vidro, comTudo }: { valor: FiltroConta; onChange: (c: FiltroConta) => void; vidro?: boolean; comTudo?: boolean }) {
+  const contas: FiltroConta[] = comTudo ? [...contasCaixa, "tudo"] : contasCaixa;
+  return <Segmentos vidro={vidro} rotulo="Conta" valor={valor} onChange={onChange} opcoes={contas.map((v) => ({ v, l: nomeConta(v) }))} />;
 }
 
 export function Rotulo({ children }: { children: ReactNode }) {
   return <p className="mb-2 text-sm text-muted">{children}</p>;
 }
+
+/** Botão grande com ícone em cima e nome embaixo: categorias e, ao guardar, para quem. */
+export const botaoOpcao =
+  "flex min-h-24 touch-manipulation flex-col items-center justify-center gap-1.5 rounded-3xl border px-1 text-center text-xs leading-tight transition-colors active:border-kiwi active:bg-kiwi/15";
 
 export function BotoesCategoria({
   secoes,
@@ -325,14 +334,16 @@ export function BotoesCategoria({
     <div key={s.titulo}>
       {secoes.length > 1 && <Rotulo>{s.titulo}</Rotulo>}
       <div role="group" aria-label={s.titulo} className={cx("grid gap-2", s.categorias.length > 4 ? "grid-cols-3" : "grid-cols-2")}>
-        {s.categorias.map((c) => (
+        {s.categorias.map((c, i) => (
           <button
             key={c}
             type="button"
             aria-pressed={escolhida === undefined ? undefined : escolhida === c}
             onClick={() => onEscolher(c)}
             className={cx(
-              "flex min-h-24 touch-manipulation flex-col items-center justify-center gap-1.5 rounded-3xl border px-1 text-center text-xs leading-tight transition-colors active:border-kiwi active:bg-kiwi/15",
+              botaoOpcao,
+              // Sozinha na última linha de três colunas: ocupa a linha toda, mais baixa.
+              s.categorias.length > 4 && i % 3 === 0 && i === s.categorias.length - 1 && "col-span-3 min-h-16! flex-row! gap-3! text-sm!",
               escolhida === c ? "border-kiwi bg-kiwi/15 text-ink" : "border-transparent bg-white/[0.07] text-ink/85",
             )}
           >

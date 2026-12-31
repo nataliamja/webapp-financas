@@ -1,9 +1,7 @@
 "use client";
 
-import { KiwiLogo } from "@/components/kiwi-logo";
 import { Avatar } from "@/components/ui";
-import type { FiltroConta } from "@/lib/caixa";
-import type { PessoaId } from "@/lib/data";
+import type { Dono, PessoaId } from "@/lib/data";
 import { useFotos } from "@/lib/fotos-store";
 
 /** Foto redonda da pessoa; sem foto, a inicial na cor dela. */
@@ -18,15 +16,9 @@ export function FotoPessoa({ pessoa, size }: { pessoa: PessoaId; size: number })
   );
 }
 
-/** Tudo = logo do Kiwi; Geral = os dois; individual = a foto da pessoa. */
-export function FotoConta({ conta, size }: { conta: FiltroConta; size: number }) {
+/** Casa = os dois; individual = a foto da pessoa. */
+export function FotoConta({ conta, size }: { conta: Dono; size: number }) {
   if (conta === "a" || conta === "b") return <FotoPessoa pessoa={conta} size={size} />;
-  if (conta === "tudo")
-    return (
-      <span className="block overflow-hidden rounded-full">
-        <KiwiLogo size={size} />
-      </span>
-    );
   return (
     <span className="flex">
       <FotoPessoa pessoa="a" size={size} />

@@ -63,7 +63,7 @@ function Dia({
 }
 
 function Mes({ dados }: { dados: DadosCaixa }) {
-  const { conta, mes: escolhido } = useFiltro();
+  const { contaUnica: conta, mes: escolhido } = useFiltro();
   const hoje = diaLocal();
   const atual = mesDe(hoje);
   const mes = escolhido ?? atual;
@@ -111,7 +111,7 @@ function Mes({ dados }: { dados: DadosCaixa }) {
         </div>
       </dl>
 
-      <Bolhas categorias={gastosPorCategoria(gastos, conta)} />
+      <Bolhas conta={conta} categorias={gastosPorCategoria(gastos, conta)} />
 
       <div className="cartao mt-6 px-1.5 pt-4 pb-2">
         <div aria-hidden className="mb-2 grid grid-cols-7 text-center text-xs text-muted">
