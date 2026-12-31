@@ -3,14 +3,16 @@
 import { useState, type ChangeEvent } from "react";
 import { Download, LogOut, RefreshCw, Upload } from "lucide-react";
 import { contasCaixa, diaLocal, lerCentavos, textoCentavos } from "@/lib/caixa";
-import { definirQuem, definirSaldoInicial, exportar, importar } from "@/lib/caixa-store";
+import { definirDestaque, definirQuem, definirSaldoInicial, destaques, exportar, importar, type Destaque } from "@/lib/caixa-store";
 import { faltaEnviar, sair, sincronizar, useSync } from "@/lib/caixa-sync";
 import { useConta } from "@/lib/conta-store";
 import { pessoas, type Dono, type PessoaId } from "@/lib/data";
 import { removerFoto, salvarFoto, useFotos } from "@/lib/fotos-store";
-import { ComCaixa, DegradeConta, Segmentos, nomeConta } from "./comuns";
+import { ComCaixa, DegradeConta, Rotulo, Segmentos, nomeConta } from "./comuns";
 import { FotoPessoa } from "./perfil-foto";
 import { esquecerAvaliacao, enviar as enviarAvaliacao, lerAqui } from "@/lib/questionarios-store";
+
+const nomesDestaque: Record<Destaque, string> = { saldo: "Saldo", entrou: "Entrou", gastou: "Gastou" };
 
 const botao = "flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-white/[0.09] text-sm font-medium hover:bg-white/[0.16]";
 
@@ -201,6 +203,21 @@ export function Ajustes() {
               />
             </div>
           )}
+          <div className="cartao p-5">
+            <h2 className="font-semibold">Valor em destaque</h2>
+            <p className="mt-1 text-sm text-muted">O número grande no topo de cada conta no Caixa. Os outros dois aparecem embaixo dele. Vale só neste aparelho.</p>
+            {contasCaixa.map((c) => (
+              <div key={c} className="mt-4">
+                <Rotulo>{nomeConta(c)}</Rotulo>
+                <Segmentos
+                  rotulo={`Valor em destaque: ${nomeConta(c)}`}
+                  valor={dados.destaques[c]}
+                  opcoes={destaques.map((v) => ({ v, l: nomesDestaque[v] }))}
+                  onChange={(d) => definirDestaque(c, d)}
+                />
+              </div>
+            ))}
+          </div>
           <Fotos comBanco={comBanco} />
           <div className="cartao p-5">
             <h2 className="font-semibold">Saldo inicial</h2>

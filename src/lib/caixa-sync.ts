@@ -5,7 +5,7 @@
  * Se os dois editaram o mesmo lançamento, vale a edição mais recente.
  */
 import { useSyncExternalStore } from "react";
-import type { Lancamento } from "./caixa";
+import { comNomeAtual, type Lancamento } from "./caixa";
 import { esquecerCaixa, gravar, lancamentoValido, ler, quandoMudar, type Fila } from "./caixa-store";
 import { encerrarSessao } from "./conta-store";
 import type { Dono } from "./data";
@@ -58,7 +58,7 @@ function deLinha(l: Linha): Lancamento {
     atualizadoEm: new Date(l.atualizado_em).toISOString(),
   };
   if (!lancamentoValido(x)) throw new Error("lançamento inválido no banco");
-  return x;
+  return comNomeAtual(x);
 }
 
 const partes = <T,>(lista: T[], n: number) => Array.from({ length: Math.ceil(lista.length / n) }, (_, i) => lista.slice(i * n, (i + 1) * n));

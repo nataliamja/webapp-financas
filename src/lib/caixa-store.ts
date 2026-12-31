@@ -6,15 +6,22 @@
  * diz o que falta enviar e `caixa-sync.ts` troca os dados com o Supabase.
  */
 import { useSyncExternalStore } from "react";
-import type { FiltroConta, Lancamento } from "./caixa";
+import { comNomeAtual, type FiltroConta, type Lancamento } from "./caixa";
 import { useConta } from "./conta-store";
 import type { Dono, PessoaId } from "./data";
+
+/** Os números do mês que podem ficar grandes no topo do Caixa. */
+/** "saldo" é o dinheiro disponível na conta agora (`emCaixa`), somando os meses anteriores; os outros são do mês. */
+export const destaques = ["saldo", "entrou", "gastou"] as const;
+export type Destaque = (typeof destaques)[number];
 
 export type DadosCaixa = {
   versao: 1;
   /** Quem usa este aparelho. */
   quem: PessoaId | null;
   ultimaConta: Dono | null;
+  /** O número grande de cada conta. Escolha deste aparelho: não vai para o banco. */
+  destaques: Record<Dono, Destaque>;
   /** Em centavos: quanto havia em cada conta antes do primeiro lançamento. */
   saldosIniciais: Record<Dono, number>;
   lancamentos: Lancamento[];
@@ -26,7 +33,7 @@ export type DadosCaixa = {
 export type Fila = { enviar: string[]; apagar: string[]; saldos: Dono[] };
 
 const CHAVE = "kiwi:caixa";
-const vazio: DadosCaixa = { versao: 1, quem: null, ultimaConta: null, saldosIniciais: { casal: 0, a: 0, b: 0 }, lancamentos: [], fila: null };
+const vazio: DadosCaixa = { versao: 1, quem: null, ultimaConta: null, destaques: { casal: "saldo", a: "saldo", b: "saldo" }, saldosIniciais: { casal: 0, a: 0, b: 0 }, lancamentos: [], fila: null };
 
 const donos: unknown[] = ["casal", "a", "b"];
 const tipos: unknown[] = ["gasto", "entrada", "poupanca", "transferencia"];
@@ -64,12 +71,14 @@ function interpretar(texto: string): DadosCaixa {
   const d = JSON.parse(texto) as Partial<DadosCaixa> | null;
   if (d?.versao !== 1 || !Array.isArray(d.lancamentos) || !d.lancamentos.every(lancamentoValido)) throw new Error("formato inválido");
   const saldo = (c: Dono) => (Number.isSafeInteger(d.saldosIniciais?.[c]) ? d.saldosIniciais![c] : 0);
+  const destaque = (c: Dono) => destaques.find((x) => x === d.destaques?.[c]) ?? "saldo";
   return {
     versao: 1,
     quem: d.quem === "a" || d.quem === "b" ? d.quem : null,
     ultimaConta: donos.includes(d.ultimaConta) ? d.ultimaConta! : null,
+    destaques: { casal: destaque("casal"), a: destaque("a"), b: destaque("b") },
     saldosIniciais: { casal: saldo("casal"), a: saldo("a"), b: saldo("b") },
-    lancamentos: d.lancamentos,
+    lancamentos: d.lancamentos.map(comNomeAtual),
     fila: filaValida(d.fila),
   };
 }
@@ -134,7 +143,7 @@ export function esquecerCaixa() {
   } catch {}
   cache = null;
   avisar();
-  filtrar(filtroInicial); // a próxima pessoa a entrar começa na conta dela
+  mudarFiltro(filtroInicial); // a próxima pessoa a entrar começa na conta dela
 }
 
 /* ───────────────────────── Fila de envio ───────────────────────── */
@@ -196,6 +205,7 @@ export function salvarLancamento(l: NovoLancamento, id?: string): string | null 
 export const apagarLancamento = (id: string) =>
   agir((d) => ({ ...d, lancamentos: d.lancamentos.filter((l) => l.id !== id), fila: enfileirar(d.fila, { apagar: [id] }) }));
 export const definirQuem = (quem: PessoaId) => gravar((d) => ({ ...d, quem }));
+export const definirDestaque = (conta: Dono, destaque: Destaque) => gravar((d) => ({ ...d, destaques: { ...d.destaques, [conta]: destaque } }));
 export const definirSaldoInicial = (conta: Dono, centavos: number) =>
   agir((d) => ({ ...d, saldosIniciais: { ...d.saldosIniciais, [conta]: centavos }, fila: enfileirar(d.fila, { saldos: [conta] }) }));
 
@@ -232,18 +242,31 @@ export function importar(texto: string): { ok: true; novos: number } | { ok: fal
 
 /* ───────────────────────── Filtro (mês e conta), só em memória ───────────────────────── */
 
-export type Filtro = { conta: FiltroConta; /** null = mês atual */ mes: string | null };
+export type Filtro = {
+  /** Para as métricas, que também somam tudo. */
+  conta: FiltroConta;
+  /** Para as telas do dia a dia, sem "Tudo": a última conta escolhida. */
+  contaUnica: Dono;
+  /** null = mês atual */
+  mes: string | null;
+};
 
-/** `conta: null` = ninguém escolheu ainda: vale a da pessoa que está usando. */
-type Escolha = Omit<Filtro, "conta"> & { conta: FiltroConta | null };
+/** `conta: null` = ninguém escolheu ainda: vale a da pessoa que está usando. `tudo` não apaga a conta escolhida antes. */
+type Escolha = { conta: Dono | null; tudo: boolean; mes: string | null };
 
-const filtroInicial: Escolha = { conta: null, mes: null };
+const filtroInicial: Escolha = { conta: null, tudo: false, mes: null };
 let filtro = filtroInicial;
 const ouvintesFiltro = new Set<() => void>();
 
-export function filtrar(f: Partial<Escolha>) {
-  filtro = { ...filtro, ...f };
+function mudarFiltro(novo: Escolha) {
+  filtro = novo;
   ouvintesFiltro.forEach((x) => x());
+}
+
+export function filtrar({ conta, mes = filtro.mes }: { conta?: FiltroConta; mes?: string | null }) {
+  if (conta === undefined) mudarFiltro({ ...filtro, mes });
+  else if (conta === "tudo") mudarFiltro({ ...filtro, tudo: true, mes });
+  else mudarFiltro({ conta, tudo: false, mes });
 }
 
 const assinarFiltro = (f: () => void) => {
@@ -261,7 +284,8 @@ export function useFiltro(): Filtro {
   );
   const acesso = useConta();
   const quem = useCaixa()?.quem;
-  return { mes: f.mes, conta: f.conta ?? (acesso.fase === "dentro" ? acesso.pessoa : quem) ?? "tudo" };
+  const contaUnica = f.conta ?? (acesso.fase === "dentro" ? acesso.pessoa : quem) ?? "casal";
+  return { mes: f.mes, conta: f.tudo ? "tudo" : contaUnica, contaUnica };
 }
 
 /* ───────────────────────── Aviso de salvo, só em memória ───────────────────────── */

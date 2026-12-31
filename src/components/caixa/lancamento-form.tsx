@@ -4,8 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type SubmitEvent } from "react";
 import { ArrowDown, Trash2, X } from "lucide-react";
 import { cx } from "@/components/ui";
-import { contasCaixa, daConta, diaLocal, lerCentavos, mesDe, secoesPorTipo, textoCentavos, type Lancamento, type TipoLancamento } from "@/lib/caixa";
-import { apagarLancamento, filtrar, salvarLancamento, useFiltro } from "@/lib/caixa-store";
+import { contasCaixa, contaDaCategoria, diaLocal, lerCentavos, mesDe, secoesPorTipo, textoCentavos, type Lancamento, type TipoLancamento } from "@/lib/caixa";
+import { apagarLancamento, filtrar, salvarLancamento } from "@/lib/caixa-store";
 import { pessoas, type Dono, type PessoaId } from "@/lib/data";
 import { BotoesCategoria, ComCaixa, EscolherDia, FundoPreto, Rotulo, Segmentos, botaoVidro, corTipo, nomeConta } from "./comuns";
 import { NovoLancamento } from "./novo-lancamento";
@@ -26,7 +26,6 @@ const larguraValor = (t: string) => [...t].reduce((s, c) => s + (/[.,]/.test(c) 
 /** Editar mostra tudo numa tela só, para corrigir direto o que estiver errado. */
 function Editar({ original }: { original: Lancamento }) {
   const voltar = useVoltar();
-  const filtro = useFiltro();
   const [tipo, setTipo] = useState<TipoLancamento>(original.tipo);
   const [valor, setValor] = useState(textoCentavos(original.centavos));
   const [categoria, setCategoria] = useState(original.categoria);
@@ -39,6 +38,10 @@ function Editar({ original }: { original: Lancamento }) {
   const [confirmando, setConfirmando] = useState(false);
 
   const transf = tipo === "transferencia";
+  const guardar = tipo === "poupanca";
+  // Na conta individual quem fez é o dono; nas outras situações, dá para escolher.
+  const escolheQuem = transf || guardar || conta === "casal";
+  const rotuloConta = transf ? "Sai de" : guardar ? "Guardar para" : "Conta";
   // Um lançamento antigo pode ter uma categoria que saiu da lista: ela continua disponível para ele.
   const daLista = secoesPorTipo[tipo];
   const foraDaLista = original.tipo === tipo && !transf && !daLista.some((x) => x.categorias.includes(original.categoria));
@@ -58,16 +61,13 @@ function Editar({ original }: { original: Lancamento }) {
       descricao: descricao.trim(),
       conta,
       contaDestino: transf ? destinoFinal : undefined,
-      pessoa: !transf && conta !== "casal" ? conta : pessoa,
+      pessoa: conta !== "casal" && !escolheQuem ? conta : pessoa,
       data,
     };
     if (!salvarLancamento(l, original.id)) return setErro(SEM_SALVAR);
-    // Volta para um mês e uma conta onde o lançamento aparece.
+    // Volta para o mês do lançamento, na conta que estava aberta.
     const mes = mesDe(data);
-    filtrar({
-      mes: mes === mesDe(diaLocal()) ? null : mes,
-      conta: daConta({ ...original, ...l }, filtro.conta) ? filtro.conta : "tudo",
-    });
+    filtrar({ mes: mes === mesDe(diaLocal()) ? null : mes });
     voltar(1);
   };
 
@@ -119,8 +119,8 @@ function Editar({ original }: { original: Lancamento }) {
 
       <div className="space-y-5">
         <div>
-          <Rotulo>{transf ? "Sai de" : "Conta"}</Rotulo>
-          <Segmentos vidro rotulo={transf ? "Sai de" : "Conta"} valor={conta} opcoes={opcoesConta} onChange={setConta} />
+          <Rotulo>{rotuloConta}</Rotulo>
+          <Segmentos vidro rotulo={rotuloConta} valor={conta} opcoes={opcoesConta} onChange={setConta} />
           {transf && (
             <>
               <ArrowDown size={18} className="mx-auto my-2 text-muted" aria-hidden />
@@ -130,7 +130,7 @@ function Editar({ original }: { original: Lancamento }) {
           )}
         </div>
 
-        {(transf || conta === "casal") && (
+        {escolheQuem && (
           <div>
             <Rotulo>Quem fez</Rotulo>
             <Segmentos vidro rotulo="Quem fez" valor={pessoa} opcoes={(["a", "b"] as const).map((v) => ({ v, l: pessoas[v].nome }))} onChange={setPessoa} />
@@ -147,6 +147,8 @@ function Editar({ original }: { original: Lancamento }) {
           escolhida={categoria}
           onEscolher={(c) => {
             setCategoria(c);
+            // Trocar de categoria já marca a conta dela, mas aqui ainda dá para mudar.
+            if (c !== categoria) setConta(contaDaCategoria(tipo, c, pessoa) ?? conta);
             setErro("");
           }}
         />
@@ -204,7 +206,7 @@ export function LancamentoForm() {
         return original ? (
           <Editar key={`${bfcacheId}:${original.id}`} original={original} />
         ) : (
-          <NovoLancamento key={`${bfcacheId}:${tipo}`} dados={dados} quem={dados.quem} tipo={tipo} />
+          <NovoLancamento key={`${bfcacheId}:${tipo}`} quem={dados.quem} tipo={tipo} />
         );
       }}
     </ComCaixa>

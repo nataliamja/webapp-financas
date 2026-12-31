@@ -100,7 +100,8 @@ function Mes({ dados, verAno }: { dados: DadosCaixa; verAno: () => void }) {
   const numeros = [
     ...(ehAtual ? [{ l: "gasto hoje", v: gastoEm(hoje, hoje) }] : []),
     { l: "por dia", v: porDia },
-    { l: "guardado", v: r.guardado },
+    // O que a Casa manda para alguém entra no saldo da pessoa: guardado, só a Casa tem.
+    ...(conta === "casal" || conta === "tudo" ? [{ l: "guardado", v: r.guardado }] : []),
     { l: "em caixa", v: emCaixa(dados.lancamentos, conta, dados.saldosIniciais, mes) },
   ];
 
@@ -245,10 +246,12 @@ function Ano({ dados, verMes }: { dados: DadosCaixa; verMes: () => void }) {
           <div className="py-7 text-center">
             <p className="text-[15px] text-ink/75">{total.sobrou < 0 ? "Faltou no ano" : "Sobrou no ano"}</p>
             <ValorGrande centavos={total.sobrou} className="mt-1 text-[clamp(3rem,17vw,4.5rem)] leading-none" />
-            <p className="mt-4 text-[15px] text-ink/85 tabular-nums">
-              <Numero valor={total.guardado} formato={euros} /> guardados
-              {total.entrou > 0 && ` · ${pct((total.guardado / total.entrou) * 100)} do que entrou`}
-            </p>
+            {(conta === "casal" || conta === "tudo") && (
+              <p className="mt-4 text-[15px] text-ink/85 tabular-nums">
+                <Numero valor={total.guardado} formato={euros} /> guardados
+                {total.entrou > 0 && ` · ${pct((total.guardado / total.entrou) * 100)} do que entrou`}
+              </p>
+            )}
             <Transferido centavos={total.transferido} className="mt-1 text-[15px]" />
           </div>
 
@@ -310,7 +313,7 @@ function Telas({ dados }: { dados: DadosCaixa }) {
     <div className="mx-auto max-w-lg">
       <DegradeConta conta={conta} />
       <h1 className="sr-only">Métricas</h1>
-      <FiltroContas valor={conta} onChange={(c) => filtrar({ conta: c })} />
+      <FiltroContas comTudo valor={conta} onChange={(c) => filtrar({ conta: c })} />
       <div className="mx-auto mt-3 mb-5 max-w-52">
         <Segmentos
           rotulo="Período"
