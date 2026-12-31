@@ -55,6 +55,24 @@ export const secoesAssinaturas: readonly SecaoCategorias[] = [
   { titulo: ASSINATURAS, categorias: ["Spotify", "Amazon", "Iberia", "Revolut Pro", OUTRA_ASSINATURA] },
 ];
 
+export type MetaGasto = { centavos: number; por: "mes" | "ano" };
+
+/**
+ * Metas de gasto das categorias recorrentes, na ordem da lista em Métricas.
+ * `por: "ano"` é para conta que não vem todo mês: compara com o gasto do ano e fica fora do plano do mês.
+ */
+export const metasGasto: Readonly<Record<string, MetaGasto>> = {
+  Aluguel: { centavos: 95000, por: "mes" },
+  Comida: { centavos: 45000, por: "mes" },
+  Gasolina: { centavos: 15000, por: "mes" },
+  // Vem uma conta por semestre.
+  Água: { centavos: 10000, por: "ano" },
+  Luz: { centavos: 6000, por: "mes" },
+  Calefação: { centavos: 8000, por: "mes" },
+  Internet: { centavos: 3200, por: "mes" },
+  Assinaturas: { centavos: 2000, por: "mes" },
+};
+
 /* ───────────────────────── Datas ───────────────────────── */
 
 const dois = (n: number) => String(n).padStart(2, "0");

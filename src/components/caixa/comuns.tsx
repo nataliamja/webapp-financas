@@ -29,12 +29,13 @@ import {
 } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { Portao } from "@/components/entrar";
-import { Avatar, cx } from "@/components/ui";
-import type { FiltroConta, SecaoCategorias, TipoLancamento } from "@/lib/caixa";
+import { Avatar, Progress, cx } from "@/components/ui";
+import { diaLocal, type FiltroConta, type SecaoCategorias, type TipoLancamento } from "@/lib/caixa";
 import { definirQuem, useCaixa, type DadosCaixa } from "@/lib/caixa-store";
 import { useSync } from "@/lib/caixa-sync";
 import { pessoas, type Dono } from "@/lib/data";
 import { money } from "@/lib/format";
+import { Numero, useContagem } from "./numero";
 
 export const euros = (centavos: number) => money(centavos / 100);
 
@@ -111,11 +112,16 @@ const coresAssinatura: Record<string, string> = {
   "Revolut Pro": "#3f5bf0",
 };
 
+export const corCategoria = (categoria: string) => coresAssinatura[categoria] ?? coresCategoria[categoria] ?? "#6f6f7d";
+
+/** Endereço do histórico de uma categoria só. */
+export const historicoDe = (categoria: string) => `/historico?categoria=${encodeURIComponent(categoria)}`;
+
 export function BolinhaCategoria({ categoria, size = 42 }: { categoria: string; size?: number }) {
   return (
     <span
       className="grid shrink-0 place-items-center rounded-full text-white"
-      style={{ width: size, height: size, background: coresAssinatura[categoria] ?? coresCategoria[categoria] ?? "#6f6f7d" }}
+      style={{ width: size, height: size, background: corCategoria(categoria) }}
     >
       {coresAssinatura[categoria] ? (
         <span aria-hidden className="font-semibold" style={{ fontSize: size * 0.45 }}>
@@ -165,10 +171,11 @@ export const FundoPreto = () => <div aria-hidden className="pointer-events-none 
 
 /** Valor com os centavos menores, para o olho ir direto no número. */
 export function ValorGrande({ centavos, className }: { centavos: number; className?: string }) {
-  const [inteiro, resto] = euros(Math.abs(centavos)).replace(/^€\s*/, "").split(",");
+  const mostrado = useContagem(centavos);
+  const [inteiro, resto] = euros(Math.abs(mostrado)).replace(/^€\s*/, "").split(",");
   return (
-    <p className={cx("font-semibold tracking-tight whitespace-nowrap tabular-nums", className)}>
-      {centavos < 0 && "−"}
+    <p className={cx("font-arredondada font-semibold tracking-tight whitespace-nowrap tabular-nums", className)}>
+      {mostrado < 0 && "−"}
       {inteiro}
       <span className="text-[0.5em] opacity-70">,{resto} €</span>
     </p>
@@ -180,7 +187,7 @@ export function Transferido({ centavos, className }: { centavos: number; classNa
   if (centavos === 0) return null;
   return (
     <p className={cx("text-ink/80 tabular-nums", className)}>
-      {centavos > 0 ? "Recebeu" : "Enviou"} {euros(Math.abs(centavos))} em transferências
+      {centavos > 0 ? "Recebeu" : "Enviou"} <Numero valor={Math.abs(centavos)} formato={euros} /> em transferências
     </p>
   );
 }
@@ -210,6 +217,18 @@ export function Barrinhas({ itens, cor }: { itens: { rotulo: string; centavos: n
 
 /** Botão redondo de vidro: fechar, voltar e as setas do Histórico. */
 export const botaoVidro = "vidro-camada vidro-botao grid size-11 place-items-center text-ink transition-[filter] hover:brightness-125";
+
+export const porcentoDaMeta = (gasto: number, meta: number) => Math.round((gasto / meta) * 100);
+
+/** Verde (a cor padrão), amarelo perto do limite e vermelho ao passar. Bater a meta exata (conta fixa) segue verde. */
+export function corDaMeta(gasto: number, meta: number) {
+  const parte = gasto / meta;
+  return parte > 1 ? "var(--color-down)" : parte >= 0.9 && parte < 1 ? "var(--color-warn)" : undefined;
+}
+
+export function BarraMeta({ gasto, meta, className }: { gasto: number; meta: number; className?: string }) {
+  return <Progress value={(gasto / meta) * 100} color={corDaMeta(gasto, meta)} className={className} />;
+}
 
 export function Passador({
   titulo,
@@ -332,6 +351,40 @@ export function EscolherDia({ data, onChange }: { data: string; onChange: (d: st
         className="min-h-11 min-w-0 flex-1 rounded-full border border-transparent bg-white/[0.07] px-4 text-base outline-none focus:border-kiwi"
       />
     </div>
+  );
+}
+
+/** "Hoje, 31 de dezembro"; o ano só aparece quando não é o atual. */
+function diaPorExtenso(data: string) {
+  const hoje = diaLocal();
+  const texto = new Date(`${data}T12:00:00`).toLocaleDateString("pt-BR", {
+    day: "numeric",
+    month: "long",
+    year: data.slice(0, 4) === hoje.slice(0, 4) ? undefined : "numeric",
+  });
+  return data === hoje ? `Hoje, ${texto}` : data === diaLocal(-1) ? `Ontem, ${texto}` : texto;
+}
+
+/** A data como uma linha de texto embaixo do valor. O campo de verdade fica invisível por cima, para tocar e trocar. */
+export function DiaDoValor({ data, onChange }: { data: string; onChange: (d: string) => void }) {
+  return (
+    <label className="relative mx-auto flex min-h-11 w-fit items-center rounded-full px-4 text-[15px] has-focus-visible:outline-2 has-focus-visible:outline-white/60">
+      <span aria-hidden>{diaPorExtenso(data)}</span>
+      <input
+        type="date"
+        required
+        aria-label="Data"
+        value={data}
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+        // No computador, clicar no texto do campo não abre o calendário sozinho.
+        onClick={(e) => {
+          try {
+            e.currentTarget.showPicker();
+          } catch {}
+        }}
+        className="absolute inset-0 size-full cursor-pointer text-base opacity-0"
+      />
+    </label>
   );
 }
 

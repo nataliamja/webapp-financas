@@ -17,7 +17,10 @@
   --color-up: #4ade80;
   --color-down: #f87171;
   --color-warn: #fbbf24;
-  --font-sans: var(--font-geist-sans);
+  /* San Francisco nos aparelhos Apple; Inter no resto */
+  --font-sans: -apple-system, BlinkMacSystemFont, var(--font-inter), system-ui, sans-serif;
+  /* Números grandes: San Francisco arredondada no Safari e no iPhone; a fonte normal no resto */
+  --font-arredondada: ui-rounded, -apple-system, BlinkMacSystemFont, var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
 }
 
@@ -28,8 +31,6 @@ html {
 body {
   background: var(--color-bg);
   color: var(--color-ink);
-  /* San Francisco nos aparelhos Apple; Geist no resto */
-  font-family: -apple-system, BlinkMacSystemFont, var(--font-sans), system-ui, sans-serif;
 }
 
 /* brilho violeta suave no topo, como na referência */
@@ -144,7 +145,7 @@ input[type="range"] {
 /* o que desliza para o lado com paradas: as contas no topo e as linhas com o botão de apagar */
 .deslizar {
   display: flex;
-  overflow-x: auto;
+  overflow: auto hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;

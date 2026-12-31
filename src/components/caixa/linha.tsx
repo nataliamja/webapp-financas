@@ -8,6 +8,7 @@ import { apagarLancamento } from "@/lib/caixa-store";
 import { date } from "@/lib/format";
 import { BolinhaCategoria, euros, nomeConta } from "./comuns";
 import { FotoPessoa } from "./perfil-foto";
+import { Numero } from "./numero";
 
 export function nomeDia(data: string) {
   if (data === diaLocal()) return "Hoje";
@@ -50,7 +51,7 @@ export function Linha({ l, conta, comData }: { l: Lancamento; conta: FiltroConta
         </span>
         <span className={cx("text-base tabular-nums", sinal === "+ " ? "text-up" : sinal === "" && "text-muted")}>
           {sinal}
-          {euros(l.centavos)}
+          <Numero valor={l.centavos} formato={euros} />
         </span>
       </Link>
       <button

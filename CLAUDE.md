@@ -28,8 +28,9 @@ Antes de dar um trabalho por concluído: `npm run lint && npm run typecheck && n
 ```
 src/app/                      uma pasta por tela (App Router)
   page.tsx                    Caixa — tela inicial do celular: sobra do mês, anotar, últimos lançamentos
-  novo/ historico/ ajustes/   lançar em 2 passos (?tipo=: valor com teclado próprio, depois tocar na categoria já salva; Assinaturas tem um 3º passo, com qual delas) ou editar (?id=), lançamentos do mês por dia, saldo inicial e backup
-  metricas/                   semana, meses, categorias e ano do livro caixa
+  novo/ historico/ ajustes/   lançar em 2 passos (?tipo=: valor com teclado próprio, depois tocar na categoria já salva; Assinaturas tem um 3º passo, com qual delas) ou editar (?id=), lançamentos do mês por dia (fora da barra: abre pelo "Ver tudo" do Caixa), saldo inicial e backup
+  calendario/                 totais do mês, bolhas por categoria (área = valor, `bolhas.tsx`) e calendário do mês com os ícones dos gastos em cada dia (só gastos); tocar no dia lista os dele
+  metricas/                   gastos recorrentes com meta (tocar abre `/historico?categoria=`), semana, meses, categorias e ano do livro caixa
   dashboard/                  Dashboard — visão do casal (revisão mensal)
   financas/                   indicadores, transacoes, cartoes, contas, patrimonio
   planejamento/               planos e cenários; aposentadoria/ (simulador)
@@ -53,9 +54,10 @@ src/lib/format.ts             formatação de moeda (EUR), %, datas em pt-BR
 
 ## Estado atual
 
-- O **livro caixa** (`/`, `/novo`, `/historico`, `/metricas`, `/ajustes`) usa dados reais: grava no aparelho (`kiwi:caixa`) e sincroniza com o **Supabase**. Funciona sem conexão com o banco e envia depois. Há exportar/importar em Ajustes.
+- O **livro caixa** (`/`, `/novo`, `/calendario`, `/historico`, `/metricas`, `/ajustes`) usa dados reais: grava no aparelho (`kiwi:caixa`) e sincroniza com o **Supabase**. Funciona sem conexão com o banco e envia depois. Há exportar/importar em Ajustes.
 - **Login** por e-mail e senha. As contas são criadas no painel do Supabase, e a tabela `membros` liga cada uma a `a` ou `b`; sem essa ligação, ninguém vê nada. O app não consegue alterar `membros`.
 - Sem as variáveis `NEXT_PUBLIC_SUPABASE_*` (veja `.env.example`), o app funciona sem login e só no aparelho.
+- As **metas de gasto** ficam em `metasGasto` (`src/lib/caixa.ts`). As de `por: "ano"` (água, uma conta por semestre) comparam com o gasto do ano e ficam fora do "Gastos vs plano" do mês.
 - As **demais telas usam dados de exemplo** de `src/lib/data.ts` e mostram um aviso disso (`components/moldura.tsx`).
 - As respostas do onboarding ficam no Supabase, e **cada pessoa só acessa as próprias**, com cópia em `kiwi:onboarding:a|b`.
 - `a` é Alex e `b` é Natalia. Para trocar os nomes, edite `pessoas` em `src/lib/data.ts`.
@@ -80,7 +82,8 @@ src/lib/format.ts             formatação de moeda (EUR), %, datas em pt-BR
 - Tema escuro inspirado em dashboard "glass": fundo `bg` quase preto, cartões `.card` translúcidos, brilho violeta no topo (`.app-glow`), destaque **verde-kiwi** (`kiwi` #a8e63a) e violeta (`violet`) como cor secundária.
 - Os tokens de cor ficam em `src/app/globals.css` (`@theme`). Use as classes do Tailwind (`text-muted`, `bg-card`, `border-line`, `text-kiwi`…) em vez de cores soltas.
 - Reaproveite os componentes de `src/components/ui.tsx` e `charts.tsx` antes de criar novos.
-- **Telas do caixa** (celular): estilo iOS. Degradê no topo que muda conforme a conta (`DegradeConta`); ao anotar ou editar, o fundo é sempre preto (`FundoPreto`) e a cor do valor indica o tipo (`corTipo`: gasto vermelho, entrada verde, guardar roxo), número central com centavos menores (`ValorGrande`), cartões `.cartao`, controles em pílula e barra flutuante `.vidro`. Na tela inicial, o vidro em camadas (`.vidro-camada`) fica **só** nos quatro botões de ação e na lista de lançamentos; a Natalia não quis no resto da tela. Ao anotar e editar, ele fica nos seletores (`<Segmentos vidro>`) e nos botões de fechar e voltar (`botaoVidro`); no Histórico, no seletor de conta e nas setas do mês. A tela inicial tem só o do dia a dia, e o topo desliza para o lado para trocar de conta (bolinhas); números de análise vão em `/metricas`. Peças em `src/components/caixa/comuns.tsx`.
+- **Telas do caixa** (celular): estilo iOS. Degradê no topo que muda conforme a conta (`DegradeConta`); ao anotar ou editar, o fundo é sempre preto (`FundoPreto`) e a cor do valor indica o tipo (`corTipo`: gasto vermelho, entrada verde, guardar roxo), número central com centavos menores (`ValorGrande`), cartões `.cartao`, controles em pílula e barra flutuante `.vidro`. Na tela inicial, o vidro em camadas (`.vidro-camada`) fica **só** nos quatro botões de ação e na lista de lançamentos; a Natalia não quis no resto da tela. Ao anotar e editar, ele fica nos seletores (`<Segmentos vidro>`) e nos botões de fechar e voltar (`botaoVidro`); no Calendário e no Histórico, no seletor de conta e nas setas. A tela inicial tem só o do dia a dia, e o topo desliza para o lado para trocar de conta (bolinhas); durante o gesto não mude nada dentro do trilho, senão ele trava no celular (veja `Contas` em `caixa.tsx`); números de análise vão em `/metricas`. Números calculados contam até o novo valor quando mudam: use `<Numero>` (`numero.tsx`) ou `<ValorGrande>`, nunca o valor formatado direto. Peças em `src/components/caixa/comuns.tsx`.
+- **Fontes:** San Francisco nos aparelhos Apple e Inter no resto (`--font-sans`). Números grandes usam `font-arredondada`, que só aparece arredondada no Safari e no iPhone; o Chrome mostra a normal.
 - Visual minimalista: poucos números por tela, gráficos de evolução e comparação planejado × realizado.
 
 ## Armadilhas do Next 16 neste projeto

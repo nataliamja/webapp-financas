@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Inter } from "next/font/google";
 import { Suspense } from "react";
 import { AvisoSalvo } from "@/components/caixa/aviso";
 import { Sincronizador } from "@/components/entrar";
@@ -9,9 +9,13 @@ import { Ticker } from "@/components/ticker";
 import { TopoAnalise } from "@/components/moldura";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// A mais parecida com a San Francisco, para quem não usa Apple. `opsz` ajusta o desenho dos números grandes, como na original.
+// Sem preload: nos aparelhos Apple ela nem é baixada.
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
+  axes: ["opsz"],
+  preload: false,
 });
 
 const geistMono = Geist_Mono({
@@ -32,7 +36,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="pt-BR" className={`${inter.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="app-glow min-h-full">
         <div className="flex min-h-screen flex-col lg:flex-row">
           <Suspense fallback={<div className="hidden w-72 shrink-0 border-r border-line lg:block" />}>
